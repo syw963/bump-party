@@ -23,10 +23,21 @@
   #plist em { font-style: normal; color: var(--dim); font-size: 12px; margin-left: auto; }
   #plist .off { opacity: .45; }
   #plist .empty { color: var(--dim); font-size: 14px; grid-column: 1 / 3; }
+  /* 팀전: 팀마다 한 묶음 (이름을 누르면 다음 팀으로) */
+  #plist .tb { display: block; padding: 0 0 6px; white-space: normal; }
+  #plist .tb > b { display: block; font-size: 14px; margin-bottom: 1px; }
+  #plist .tb > b small { color: var(--dim); font-weight: 600; margin-left: 4px; }
+  #plist .tb span { display: flex; align-items: center; gap: 7px; padding: 2px 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+  #plist .tb span.hu { cursor: pointer; }
+  #plist .tb span.none { color: var(--dim); font-size: 13px; }
+  #teamRow { display: none; font-size: 12.5px; color: var(--dim); margin: -4px 0 10px; }
+  #teamRow.on { display: flex; }
+  #shuf { margin-left: auto; padding: 6px 11px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.16); border-radius: 9px; flex: none; }
   .row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 15px; }
   .row b { margin-left: auto; min-width: 22px; text-align: center; font-size: 18px; }
   .seg { margin-left: auto; display: flex; background: rgba(255,255,255,.1); border-radius: 10px; padding: 3px; gap: 2px; }
   .seg button { padding: 6px 11px; font-size: 14px; font-weight: 700; background: none; color: var(--dim); border-radius: 8px; }
+  #tms button { padding: 6px 8px; }
   .seg button.on { background: #fff; color: #1a2036; }
   .seg.dim { opacity: .4; }
   button { font: inherit; color: #fff; border: 0; border-radius: 12px; cursor: pointer; }
@@ -45,6 +56,8 @@
   #top.on { display: block; }
   #top small { display: block; font-size: 15px; font-weight: 600; color: var(--dim); margin-top: 2px; }
   #top em { font-style: normal; color: var(--gold); margin-right: 14px; }
+  #top b { font-weight: 900; }
+  #top s { text-decoration: none; color: var(--dim); margin: 0 7px; font-weight: 600; }
   #top.warn small { color: var(--red); }
   #big { position: fixed; left: 0; right: 0; top: 7%; text-align: center; font-size: 110px; font-weight: 900; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .2s; }
   #big.on { opacity: 1; }
@@ -74,6 +87,14 @@
   #board .r .p { width: 70px; text-align: right; flex: none; font-size: 24px; font-weight: 900; }
   #board .r .p small { font-size: 14px; font-weight: 600; color: var(--dim); margin-left: 2px; }
   #board .how { text-align: center; color: var(--dim); font-size: 13px; margin: 10px 0 0; }
+  /* 팀전 점수판: 팀 이름 아래에 팀원 */
+  #board .r.tr { align-items: center; padding: 9px 12px; }
+  #board .r.tr .nm { white-space: normal; }
+  #board .r.tr .nm small { display: block; margin: 1px 0 0; font-size: 14px; white-space: normal; line-height: 1.35; }
+  #board .r.tr .nm small b { color: #fff; font-weight: 700; }
+  #board .r.tr .mb { white-space: nowrap; } /* (줄이 넘어가도 이름 중간에서 끊기지 않게) */
+  #board.wide { width: min(680px, 94vw); }
+  #board .r.tr i { width: 22px; height: 22px; }
   @keyframes pop { from { transform: translate(-50%, -46%); opacity: 0; } }
   @keyframes rowin { from { transform: translateY(10px); opacity: 0; } }
 </style>
@@ -90,6 +111,8 @@
   <div class="row">봇 <button class="step" id="botm">−</button><b id="botn">0</b><button class="step" id="botp">+</button></div>
   <div class="row">봇 실력 <div class="seg" id="lvl"><button data-v="easy">쉬움</button><button data-v="normal">보통</button><button data-v="hard">어려움</button></div></div>
   <div class="row">라운드 <div class="seg" id="rnd"><button data-v="3">3</button><button data-v="5">5</button><button data-v="7">7</button></div></div>
+  <div class="row">방식 <div class="seg" id="tms"><button data-v="0">개인전</button><button data-v="2">2팀</button><button data-v="3">3팀</button><button data-v="4">4팀</button></div></div>
+  <div class="row" id="teamRow">이름을 누르면 팀을 옮겨요<button id="shuf">팀 섞기</button></div>
   <button id="start" disabled>시작</button>
   <p id="hint">폰으로 QR을 찍고 들어오세요. 기다리는 동안 원판 위에서 몰아 볼 수 있어요. 이 컴퓨터로는 새 탭에서 위 주소를 열고 <b>방향키 + 스페이스</b>.</p>
 </div>
@@ -108,7 +131,9 @@ const $ = (id) => document.getElementById(id);
 const RINGS_DEFAULT = [18, 15, 12, 9.5, 7.5, 6, 4.5];
 let RINGS = RINGS_DEFAULT;
 let state = null, F = null;            // state: 참가자 · 단계, F: 가장 최근 판 모습
-const people = new Map();              // id → { name, color, bot }
+const people = new Map();              // id → { name, color, bot, team }
+let TEAMS = [];                        // 팀전이면 [{ name, color }] (개인전이면 빈 목록)
+const tcol = (p) => (TEAMS.length && TEAMS[p.team] ? TEAMS[p.team].color : p.color); // 글자로 쓸 색: 팀전에서는 팀 색 (어두운 색 차도 잘 읽히게)
 
 // ---------- 소리 (파일 없이 웹 오디오로 만듦. 브라우저 규칙 때문에 화면을 한 번 눌러야 켜짐) ----------
 const sfx = (() => {
@@ -151,6 +176,7 @@ const sfx = (() => {
     win() { if (!ac) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'triangle', 0.25, i * 0.13)); },
     tick() { if (!ac) return; tone(720, 0.07, 'triangle', 0.1); },
     final() { if (!ac) return; [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i === 6 ? 0.9 : 0.2, 'triangle', 0.26, i * 0.16)); [262, 330, 392].forEach((f) => tone(f, 1.2, 'sine', 0.14, 0.96)); },
+    bump(pow) { if (!ac || pow < 2) return; const now = performance.now(); if (now - lastHit < 80) return; lastHit = now; tone(130, 0.12, 'sine', Math.min(0.3, 0.08 + pow * 0.02), 0, 80); }, // 같은 팀끼리 툭
   };
 })();
 addEventListener('pointerdown', sfx.on); addEventListener('keydown', sfx.on);
@@ -225,9 +251,9 @@ function nameSprite(name, color) {
 }
 function makeCar(id) {
   const p = people.get(id) || { name: '?', color: '#888888' };
-  const g = new THREE.Group(), col = new THREE.Color(p.color);
+  const g = new THREE.Group(), col = new THREE.Color(p.color), tc = TEAMS[p.team] ? TEAMS[p.team].color : null; // tc: 팀전이면 팀 색
   const add = (geo, mat, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, z || 0); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.CylinderGeometry(0.97, 1.0, 0.36, 36), new THREE.MeshStandardMaterial({ color: '#23262f', roughness: 0.7 }), 0.26);   // 고무 범퍼
+  add(new THREE.CylinderGeometry(0.97, 1.0, 0.36, 36), new THREE.MeshStandardMaterial({ color: tc ? new THREE.Color(tc).multiplyScalar(0.82) : '#23262f', roughness: 0.7 }), 0.26);   // 고무 범퍼 (팀전에서는 팀 색 → 몸통 밝기가 달라도 어느 팀인지 보임)
   const body = add(new THREE.CylinderGeometry(0.66, 0.86, 0.5, 36), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }), 0.66);
   add(new THREE.BoxGeometry(0.56, 0.2, 0.34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.35 }), 0.62, 0.78); // 앞코
   add(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshStandardMaterial({ color: '#ffe2c4', roughness: 0.8 }), 1.12, -0.05);          // 운전자
@@ -235,9 +261,9 @@ function makeCar(id) {
   add(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#cfd4de' }), 1.6, -0.62);                  // 장대
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.3, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); // 돌진을 쓸 수 있으면 밝게
-  const label = nameSprite(p.name, p.color); g.add(label);
+  const label = nameSprite(p.name, tc || p.color); g.add(label);
   scene.add(g);
-  return { g, body, ring, label, x: null, z: 0, yaw: 0, name: p.name, color: p.color, spin: 0 };
+  return { g, body, ring, label, x: null, z: 0, yaw: 0, name: p.name, color: p.color, team: p.team, spin: 0 };
 }
 function dropCar(id) { const c = cars.get(id); if (!c) return; scene.remove(c.g); c.label.material.map.dispose(); cars.delete(id); }
 
@@ -252,25 +278,35 @@ function burst(x, z, pow, dash) {
 
 // ---------- 화면 글자 ----------
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-const tag = (id) => { const p = people.get(id); return p ? `<b style="color:${p.color}">${esc(p.name)}</b>` : '<b>?</b>'; };
+const tag = (id) => { const p = people.get(id); return p ? `<b style="color:${tcol(p)}">${esc(p.name)}</b>` : '<b>?</b>'; };
+const teamTag = (t) => (TEAMS[t] ? `<b style="color:${TEAMS[t].color}">${TEAMS[t].name} 팀</b>` : '<b>?</b>');
 function paintState() {
   const s = state; if (!s) return;
   const lobby = s.mode === 'lobby';
   $('lobby').classList.toggle('on', lobby);
   $('stop').classList.toggle('on', !lobby);
   $('url').textContent = s.url.replace(/^http:\/\//, '').replace(/\/$/, '');
-  const ul = $('plist');
-  ul.innerHTML = s.players.length ? s.players.map((p) => `<li class="${p.up ? '' : 'off'}"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.bot ? '봇' : p.up ? '' : '끊김'}</em></li>`).join('') : '<li class="empty">아직 아무도 없어요</li>';
+  const ul = $('plist'), sizes = TEAMS.map((t, i) => s.players.filter((p) => p.team === i).length);
+  if (TEAMS.length) // 팀전: 팀마다 한 묶음
+    ul.innerHTML = TEAMS.map((t, i) => `<li class="tb"><b style="color:${t.color}">${t.name} 팀<small>${sizes[i]}명</small></b>`
+      + (s.players.filter((p) => p.team === i).map((p) => `<span class="${p.up ? '' : 'off'}${p.bot ? '' : ' hu'}" data-id="${p.id}"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.bot ? '봇' : p.up ? '' : '끊김'}</em></span>`).join('') || '<span class="none">비어 있음</span>') + '</li>').join('');
+  else ul.innerHTML = s.players.length ? s.players.map((p) => `<li class="${p.up ? '' : 'off'}"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.bot ? '봇' : p.up ? '' : '끊김'}</em></li>`).join('') : '<li class="empty">아직 아무도 없어요</li>';
+  for (const b of $('tms').children) b.classList.toggle('on', +b.dataset.v === s.teams);
+  $('teamRow').classList.toggle('on', TEAMS.length > 0);
   $('botn').textContent = s.bots;
   for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === s.level);
   $('lvl').classList.toggle('dim', !s.bots);
   for (const b of $('rnd').children) b.classList.toggle('on', +b.dataset.v === s.rounds);
-  $('start').disabled = s.players.length < 2;
-  $('start').textContent = s.players.length < 2 ? '2명부터 시작할 수 있어요' : `시작 (${s.players.length}명)`;
+  const filled = sizes.filter((n) => n > 0).length, noTeams = TEAMS.length > 0 && filled < 2; // 팀전은 두 팀 이상에 사람이 있어야 함
+  $('start').disabled = s.players.length < 2 || noTeams;
+  $('start').textContent = s.players.length < 2 ? '2명부터 시작할 수 있어요' : noTeams ? '두 팀 이상에 나눠 서야 해요' : TEAMS.length ? `시작 (${sizes.filter((n) => n > 0).join(' 대 ')})` : `시작 (${s.players.length}명)`;
+  $('hint').innerHTML = TEAMS.length
+    ? '<b>팀전</b>: 끝까지 남은 팀이 라운드를 이겨요. 같은 팀끼리는 부딪혀도 거의 안 밀려요. 폰 위쪽 <b>팀 바꾸기</b>로도 팀을 옮길 수 있고, 봇은 적은 팀부터 채워요.'
+    : HINT;
   const L = $('last');
   if (lobby && s.last) {
     L.classList.add('on');
-    L.innerHTML = `<h2>지난 경기: ${s.last.winner ? esc(s.last.winner) + ' 우승' : '우승자 없음'}</h2>` + s.last.rows.map((r) => `<div><u>${r.rank}위</u><i style="background:${r.color}"></i>${esc(r.name)}<span>${r.pts}점</span></div>`).join('');
+    L.innerHTML = `<h2>지난 경기: ${s.last.winner ? esc(s.last.winner) + ' 우승' : '우승자 없음'}</h2>` + s.last.rows.map((r) => `<div><u>${r.rank}위</u><i style="background:${r.color}"></i>${esc(r.name)}<span>${s.last.team ? r.wins + '승' : r.pts + '점'}</span></div>`).join('');
   } else L.classList.remove('on');
   paintBoard();
 }
@@ -280,16 +316,34 @@ function paintBoard() {
   const B = $('board'), m = state && state.match;
   if (!m || (m.phase !== 'board' && m.phase !== 'final')) { B.classList.remove('on'); boardKey = ''; return; }
   const key = m.phase + m.round; if (key === boardKey) return; boardKey = key;
-  const fin = m.phase === 'final', top = m.table.filter((r) => r.rank === 1);
+  const fin = m.phase === 'final';
   $('big').classList.remove('on');
+  if (m.team) return paintTeamBoard(B, m, key, fin);
+  const top = m.table.filter((r) => r.rank === 1);
   let h = fin
     ? `<h2><span>최종 결과</span></h2><div class="champ" style="color:${top[0] ? top[0].color : '#fff'}">${top.length ? top.map((r) => esc(r.name)).join(' · ') + ' 우승!' : '우승자 없음'}</div><p class="note">${m.round}라운드 합산${top.length > 1 ? ' · 공동 우승' : ''}</p>`
     : `<h2>${m.round}라운드 끝 <span>점수</span></h2><p class="note">${m.round + 1 >= m.rounds ? '다음이 마지막 라운드' : `다음은 ${m.round + 1}라운드 (모두 ${m.rounds}라운드)`}</p>`;
   h += m.table.map((r, i) => `<div class="r${r.rank === 1 ? ' top' : ''}" style="animation-delay:${i * 0.06}s"><u>${r.rank}위</u><i style="background:${r.color}"></i><span class="nm">${esc(r.name)}${r.place === 1 && !fin ? '<small>이번 1등</small>' : ''}</span><span class="ko">${r.kos ? '밀어냄 ' + r.kos : ''}</span><span class="g">${fin || !r.place ? '' : '+' + r.gain}</span><span class="p" data-a="${fin ? r.pts : r.pts - r.gain}" data-b="${r.pts}">${fin ? r.pts : r.pts - r.gain}<small>점</small></span></div>`).join('');
   h += '<p class="how">점수 = 나보다 먼저 떨어진 사람 수 + 1등 3점 + 밀어낼 때마다 2점</p>';
-  B.innerHTML = h; B.classList.add('on');
+  B.innerHTML = h; B.classList.remove('wide'); B.classList.add('on');
   if (fin) { sfx.final(); return; }
-  // 이번 라운드 점수가 올라가는 모습
+  countUp(B, key);
+}
+// 팀전 점수판: 팀마다 한 줄 (승수), 팀원과 밀어낸 수는 그 아래 작게
+function paintTeamBoard(B, m, key, fin) {
+  const rows = m.ttable || [], top = rows.filter((r) => r.rank === 1), won = rows.filter((r) => r.gain > 0);
+  const all = rows.flatMap((r) => r.members), mvp = all.reduce((a, b) => (b.kos > (a ? a.kos : 0) ? b : a), null); // 가장 많이 밀어낸 사람
+  let h = fin
+    ? `<h2><span>최종 결과</span></h2><div class="champ" style="color:${top[0] ? top[0].color : '#fff'}">${top.length ? top.map((r) => r.name + ' 팀').join(' · ') + ' 우승!' : '우승 팀 없음'}</div><p class="note">${top.length > 1 ? '공동 우승 · ' : ''}${m.round}라운드 만에 끝${mvp ? ` · 가장 많이 밀어낸 사람 <b style="color:#fff">${esc(mvp.name)}</b> (${mvp.kos}명)` : ''}</p>`
+    : `<h2>${m.round}라운드 <span style="color:${won[0] ? won[0].color : ''}">${won.length ? won.map((r) => r.name + ' 팀').join(' · ') + ' 승리' : '끝'}</span></h2><p class="note">${m.round + 1 >= m.rounds ? '다음이 마지막 라운드' : `다음은 ${m.round + 1}라운드 (모두 ${m.rounds}라운드)`}</p>`;
+  h += rows.map((r, i) => `<div class="r tr${r.rank === 1 ? ' top' : ''}" style="animation-delay:${i * 0.06}s"><u>${r.rank}위</u><i style="background:${r.color}"></i><span class="nm"><span style="color:${r.color}">${r.name} 팀</span><small>${r.members.map((p) => `<span class="mb">${esc(p.name)}${p.kos ? `<b>(${p.kos})</b>` : ''}</span>`).join(' · ') || '(모두 나감)'}</small></span><span class="ko">${r.kos ? '밀어냄 ' + r.kos : ''}</span><span class="g">${fin || !r.gain ? '' : '+1승'}</span><span class="p" data-a="${fin ? r.wins : r.wins - r.gain}" data-b="${r.wins}">${fin ? r.wins : r.wins - r.gain}<small>승</small></span></div>`).join('');
+  h += `<p class="how">끝까지 남은 팀이 라운드 승리 · ${m.rounds}라운드 중 가장 많이 이긴 팀이 우승 · 괄호 안은 밀어낸 수</p>`;
+  B.innerHTML = h; B.classList.add('wide'); B.classList.add('on');
+  if (fin) { sfx.final(); return; }
+  countUp(B, key);
+}
+// 이번 라운드에 얻은 만큼 숫자가 올라가는 모습
+function countUp(B, key) {
   const t0 = performance.now() + 700, cells = [...B.querySelectorAll('.p')];
   let lastTick = 0;
   (function up(now) {
@@ -306,7 +360,8 @@ function feed(html) { const d = document.createElement('div'); d.innerHTML = htm
 let shake = 0, lastCount = 0, slowT = 0; // slowT: 마지막 밀어내기 느린 화면 동안 살짝 다가감
 function onEvents(list) {
   for (const e of list) {
-    if (e.k === 'hit') { burst(e.x, e.z, e.pow, e.dash); sfx.hit(e.pow, e.dash); if (e.pow > 4) shake = Math.max(shake, Math.min(0.9, e.pow * (e.dash ? 0.05 : 0.03))); }
+    if (e.k === 'hit' && e.mate) { burst(e.x, e.z, e.pow * 0.4, false); sfx.bump(e.pow); } // 같은 팀끼리: 작게 툭 (화면은 안 흔들림)
+    else if (e.k === 'hit') { burst(e.x, e.z, e.pow, e.dash); sfx.hit(e.pow, e.dash); if (e.pow > 4) shake = Math.max(shake, Math.min(0.9, e.pow * (e.dash ? 0.05 : 0.03))); }
     else if (e.k === 'dash') sfx.dash();
     else if (e.k === 'warn') sfx.warn();
     else if (e.k === 'drop') { sfx.drop(); shake = Math.max(shake, 0.5); }
@@ -314,8 +369,14 @@ function onEvents(list) {
     else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); }
     else if (e.k === 'over') {
       const p = people.get(e.winner), m = state && state.match;
-      const sub = [m ? `${m.round}라운드 1등` : '', e.draw ? '같이 떨어짐' : '', e.gain ? `+${e.gain}점` : ''].filter(Boolean).join(' · ');
-      big(p ? `${esc(p.name)} 승리!` + (sub ? `<small>${sub}</small>` : '') : '승자 없음', 5500, p ? p.color : '#fff'); sfx.win();
+      if (e.teams) { // 팀전: 이긴 팀
+        const w = e.teams.filter((t) => TEAMS[t]), sub = [m ? `${m.round}라운드` : '', e.draw ? '같이 떨어짐' : ''].filter(Boolean).join(' · ');
+        big(w.length ? `${w.map((t) => TEAMS[t].name + ' 팀').join(' · ')} 승리!` + (sub ? `<small>${sub}</small>` : '') : '이긴 팀 없음', 5500, w.length ? TEAMS[w[0]].color : '#fff');
+      } else {
+        const sub = [m ? `${m.round}라운드 1등` : '', e.draw ? '같이 떨어짐' : '', e.gain ? `+${e.gain}점` : ''].filter(Boolean).join(' · ');
+        big(p ? `${esc(p.name)} 승리!` + (sub ? `<small>${sub}</small>` : '') : '승자 없음', 5500, p ? p.color : '#fff');
+      }
+      sfx.win();
       slowT = 1;
     }
   }
@@ -327,6 +388,15 @@ function paintTop() {
   t.classList.add('on'); t.classList.toggle('warn', F.w > 0 || F.fin);
   const sub = F.fin ? '원판이 계속 줄어들어요!' : F.w > 0 ? `바깥 고리가 떨어져요! ${Math.ceil(F.w)}` : `다음 고리까지 ${Math.ceil(F.d)}초`;
   const m = state && state.match;
+  if (TEAMS.length && m && m.team) { // 팀전: 팀마다 남은 차 수, 아래 줄에 지금까지 승수
+    const left = TEAMS.map(() => 0), has = TEAMS.map(() => false), wins = TEAMS.map(() => 0);
+    for (const c of F.c) { if (c[5] & 16) continue; const p = people.get(c[0]); if (!p || !TEAMS[p.team]) continue; has[p.team] = true; if (c[5] & 1) left[p.team]++; }
+    for (const r of m.ttable || []) wins[r.team] = r.wins;
+    const on = TEAMS.map((tm, i) => i).filter((i) => has[i]);
+    t.innerHTML = `<em>${m.round} / ${m.rounds} 라운드</em>` + on.map((i) => `<b style="color:${TEAMS[i].color}">${TEAMS[i].name} ${left[i]}</b>`).join('<s>:</s>')
+      + `<small>${on.map((i) => `${TEAMS[i].name} ${wins[i]}승`).join(' · ')} — ${sub}</small>`;
+    return;
+  }
   t.innerHTML = `${m ? `<em>${m.round} / ${m.rounds} 라운드</em>` : ''}남은 사람 ${alive} / ${total}<small>${sub}</small>`;
 }
 
@@ -342,8 +412,9 @@ function connect() {
     if (m.t === 'state') {
       state = m;
       if (m.rings && m.rings.join() !== RINGS.join()) { RINGS = m.rings; buildBands(); shownRing = -1; }
+      TEAMS = m.teamList || [];
       people.clear(); for (const p of m.players) people.set(p.id, p);
-      for (const [id, c] of cars) { const p = people.get(id); if (!p || p.name !== c.name || p.color !== c.color) dropCar(id); } // (이름 · 색이 바뀌면 다시 만듦)
+      for (const [id, c] of cars) { const p = people.get(id); if (!p || p.name !== c.name || p.color !== c.color || p.team !== c.team) dropCar(id); } // (이름 · 색 · 팀이 바뀌면 다시 만듦)
       if (m.mode === 'lobby') $('big').classList.remove('on');
       paintState(); return;
     }
@@ -357,6 +428,10 @@ $('botm').onclick = () => state && send({ t: 'bots', n: Math.max(0, state.bots -
 $('botp').onclick = () => state && send({ t: 'bots', n: Math.min(state.max - 1, state.bots + 1) });
 for (const b of $('lvl').children) b.onclick = () => send({ t: 'level', v: b.dataset.v });
 for (const b of $('rnd').children) b.onclick = () => send({ t: 'rounds', v: +b.dataset.v });
+for (const b of $('tms').children) b.onclick = () => send({ t: 'teams', n: +b.dataset.v });
+$('shuf').onclick = () => send({ t: 'shuffle' });
+$('plist').onclick = (e) => { const el = e.target.closest('.hu'); if (el) send({ t: 'move', id: +el.dataset.id }); }; // 팀전: 이름을 누르면 다음 팀으로
+const HINT = $('hint').innerHTML;
 $('start').onclick = () => send({ t: 'start' });
 $('stop').onclick = () => send({ t: 'stop' });
 addEventListener('keydown', (e) => { if (e.key === 'Enter' && state && state.mode === 'lobby') send({ t: 'start' }); });
