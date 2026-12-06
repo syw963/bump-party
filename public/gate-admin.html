@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14151c">
+<meta name="robots" content="noindex">
+<title>Bump Party 비밀번호 바꾸기</title>
+<!-- 관리자용: 새 비밀번호를 넣으면 gate-config.js에 넣을 내용을 만들어 줌. 실제로 바뀌는 건 GitHub에서 그 파일을 저장했을 때 -->
+<script>window.BUMP_GATE_NO_CHECK = true;</script>
+<script src="gate.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #14151c; color: #f4f5fa; font-family: system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 22px 16px 40px; }
+  h1 { margin: 0 0 4px; font-size: 24px; font-style: italic; font-weight: 900; }
+  h1 b { color: #ffd23a; }
+  .sub { color: #a9adbd; font-size: 14px; margin: 0 0 16px; line-height: 1.5; }
+  .card { background: #1d1f29; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 800; }
+  .card h2 span { display: inline-block; width: 24px; height: 24px; line-height: 24px; margin-right: 8px; border-radius: 50%; background: #2f8bff; text-align: center; font-size: 13px; }
+  p { font-size: 14px; color: #c9cde0; line-height: 1.55; margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  input[type=text] { width: 100%; height: 52px; padding: 0 14px; border-radius: 12px; border: 2px solid #343848; background: #14151c; color: inherit; font: inherit; font-size: 18px; outline: none; }
+  input[type=text]:focus { border-color: #2f8bff; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; color: #c9cde0; }
+  .check input { width: 20px; height: 20px; accent-color: #2f8bff; }
+  #same { min-height: 20px; margin-top: 8px; font-size: 13px; color: #a9adbd; }
+  textarea { width: 100%; height: 150px; padding: 12px; border-radius: 12px; border: 0; background: #14151c; color: #c9f5d9; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; }
+  button, .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 18px; border-radius: 12px; border: 0; background: #2f8bff; color: #fff; font: inherit; font-size: 16px; font-weight: 800; text-decoration: none; cursor: pointer; }
+  button:disabled { background: #2b2e3b; color: #6f7386; cursor: default; }
+  .btn.alt { background: #2b2e3b; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  #copied { font-size: 13px; color: #7be0a4; }
+  code { background: #282b38; border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  a { color: #8cc2ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>BUMP <b>PARTY</b> 비밀번호 바꾸기</h1>
+  <p class="sub">관리자용 화면이에요. 아래 세 단계를 하면 접속 비밀번호가 바뀌어요. 저장소에 쓸 수 있는 사람만 3번을 할 수 있어서, 이 화면을 다른 사람이 봐도 비밀번호는 못 바꿔요.</p>
+
+  <div class="card">
+    <h2><span>1</span>새 비밀번호 정하기</h2>
+    <input id="pw" type="text" placeholder="새 비밀번호" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div id="same"></div>
+    <label class="check"><input id="off" type="checkbox"> 잠금 끄기 (비밀번호 없이 누구나 접속)</label>
+  </div>
+
+  <div class="card">
+    <h2><span>2</span>만들어진 내용 복사하기</h2>
+    <textarea id="out" readonly spellcheck="false"></textarea>
+    <div class="row"><button id="copy" disabled>내용 복사</button><span id="copied" role="status"></span></div>
+  </div>
+
+  <div class="card">
+    <h2><span>3</span>GitHub에 붙여 넣고 저장하기</h2>
+    <p>아래 버튼으로 설정 파일을 열고, 원래 있던 내용을 <b>전부 지운 뒤</b> 복사한 내용을 붙여 넣어요. 그리고 초록색 <b>Commit changes</b>를 누르면 끝이에요.</p>
+    <div class="row"><a class="btn alt" id="edit" target="_blank" rel="noopener">GitHub에서 설정 파일 열기</a></div>
+    <p style="margin-top:12px">저장하고 1~2분쯤 지나면 적용돼요. 그 뒤로는 전에 들어왔던 사람도 새 비밀번호를 다시 넣어야 해요.</p>
+  </div>
+</main>
+<script>
+(function () {
+  var G = window.BumpGate, pw = document.getElementById('pw'), off = document.getElementById('off'), out = document.getElementById('out'),
+    copy = document.getElementById('copy'), copied = document.getElementById('copied'), same = document.getElementById('same'), edit = document.getElementById('edit');
+
+  // GitHub Pages 주소(아이디.github.io/저장소)에서 저장소를 알아냄. 다른 곳에서 열었으면 원래 저장소로
+  var owner = 'syw963', repo = 'bump-party';
+  var m = /^([a-z0-9-]+)\.github\.io$/i.exec(location.hostname), seg = location.pathname.split('/')[1];
+  if (m && seg && seg !== 'public') { owner = m[1]; repo = seg; }
+  edit.href = 'https://github.com/' + owner + '/' + repo + '/edit/main/public/gate-config.js';
+
+  var cur = G.config() || {};
+  off.checked = cur.on === false;
+
+  function build() {
+    var p = G.clean(pw.value), hash = p ? G.hashOf(p) : (cur.hash || '');
+    var ready = off.checked ? true : !!p; // 잠금을 끌 때는 비밀번호를 안 넣어도 됨
+    out.value = ready
+      ? '// 범퍼 파티 접속 비밀번호 설정. 바꾸려면 gate-admin.html에서 새 내용을 만들어 이 파일 내용을 통째로 바꿔요.\n' +
+        '// on: true면 잠금, false면 누구나 접속. hash는 비밀번호를 암호화한 값이에요(비밀번호 자체는 여기에 안 적혀요).\n' +
+        "window.BUMP_GATE = { on: " + (off.checked ? 'false' : 'true') + ", hash: '" + hash + "' };\n"
+      : '';
+    copy.disabled = !ready;
+    copied.textContent = '';
+    same.textContent = !p ? '' : (G.ok(p) ? '지금 쓰고 있는 비밀번호와 같아요.' : '지금 쓰고 있는 비밀번호와 다른 새 비밀번호예요.');
+  }
+  pw.addEventListener('input', build);
+  off.addEventListener('change', build);
+  build();
+
+  copy.addEventListener('click', function () {
+    function done() { copied.textContent = '복사했어요. 이제 3번으로 가세요.'; }
+    function fallback() { out.focus(); out.select(); try { document.execCommand('copy'); done(); } catch (e) { copied.textContent = '위 칸의 내용을 직접 길게 눌러 복사해 주세요.'; } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(done, fallback);
+    else fallback();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14151c">
+<meta name="robots" content="noindex">
+<title>Bump Party 비밀번호</title>
+<!-- 접속 비밀번호를 묻는 화면. 맞으면 이 기기에 저장하고 원래 가려던 페이지로 보냄 (확인은 gate.js, 설정은 gate-config.js) -->
+<script>window.BUMP_GATE_NO_CHECK = true;</script>
+<script src="gate.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: #14151c; color: #f4f5fa; font-family: system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh; padding: 24px 16px; }
+  main { width: min(380px, 100%); }
+  h1 { margin: 0 0 4px; font-size: 30px; font-style: italic; font-weight: 900; letter-spacing: .5px; text-align: center; }
+  h1 b { color: #ffd23a; }
+  .sub { color: #a9adbd; font-size: 14px; margin: 0 0 18px; text-align: center; }
+  form { background: #1d1f29; border-radius: 16px; padding: 16px; }
+  label { display: block; font-size: 13px; color: #a9adbd; font-weight: 700; margin-bottom: 8px; }
+  .field { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; height: 52px; padding: 0 14px; border-radius: 12px; border: 2px solid #343848; background: #14151c; color: inherit; font: inherit; font-size: 18px; outline: none; }
+  input:focus { border-color: #2f8bff; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  #show { flex: none; width: 60px; height: 52px; border-radius: 12px; background: #282b38; font-size: 13px; font-weight: 800; }
+  #enter { width: 100%; height: 56px; margin-top: 12px; border-radius: 14px; background: #2f8bff; font-size: 20px; font-weight: 900; font-style: italic; }
+  #msg { min-height: 20px; margin: 10px 2px 0; font-size: 14px; color: #8cc2ff; }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+  .admin { display: block; margin-top: 18px; text-align: center; font-size: 12px; color: #6f7386; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>BUMP <b>PARTY</b></h1>
+  <p class="sub">들어가려면 비밀번호가 필요해요</p>
+  <form id="form" autocomplete="off">
+    <label for="pw">비밀번호</label>
+    <div class="field">
+      <input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus>
+      <button type="button" id="show" aria-pressed="false">보기</button>
+    </div>
+    <button id="enter" type="submit">들어가기</button>
+    <p id="msg" role="alert"></p>
+  </form>
+  <a class="admin" href="gate-admin.html">관리자: 비밀번호 바꾸기</a>
+</main>
+<script>
+(function () {
+  var G = window.BumpGate, form = document.getElementById('form'), pw = document.getElementById('pw'), msg = document.getElementById('msg'), show = document.getElementById('show');
+
+  function target() { // 원래 가려던 곳. 이 사이트 안의 주소만 받고, 아니면 연습 화면으로
+    var fallback = new URL('practice.html', location.href).href;
+    try {
+      var next = new URLSearchParams(location.search).get('next');
+      if (!next) return fallback;
+      var u = new URL(next, location.href);
+      if (u.origin !== location.origin || /\/gate\.html$/.test(u.pathname)) return fallback;
+      return u.href;
+    } catch (e) { return fallback; }
+  }
+  function go() { location.replace(target()); }
+
+  if (!G.needed() || G.ok(G.saved())) return go(); // 잠금이 꺼져 있거나 이미 통과한 기기
+
+  show.addEventListener('click', function () {
+    var on = pw.type === 'password';
+    pw.type = on ? 'text' : 'password';
+    show.textContent = on ? '숨김' : '보기';
+    show.setAttribute('aria-pressed', on ? 'true' : 'false');
+    pw.focus();
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!G.config()) { msg.textContent = '설정을 불러오지 못했어요. 새로 고침한 뒤 다시 해 보세요.'; return; }
+    if (!G.clean(pw.value)) { msg.textContent = '비밀번호를 입력해 주세요.'; pw.focus(); return; }
+    if (!G.ok(pw.value)) {
+      msg.textContent = '비밀번호가 달라요.';
+      form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+      pw.select();
+      return;
+    }
+    if (!G.save(pw.value) || !G.ok(G.saved())) { msg.textContent = '이 브라우저가 저장을 막고 있어서 들어갈 수 없어요. 사생활 보호 모드를 끄고 다시 열어 주세요.'; return; }
+    go();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// BUMP PARTY 규칙 · 물리. 서버(server.js)와 시험 도구(tools/botsim.js)가 같이 써요.
+// BUMP PARTY 규칙 · 물리. 서버(server.js), 시험 도구(tools/botsim.js), 혼자 연습 페이지(public/practice.html)가 같이 써요.
 // 여기에는 통신이 없고 계산만 있어요. 판(world) 하나에 차(car)들이 올라가 있고, step()을 부르면 1/120초씩 흘러가요.
 // 좌표: x는 큰 화면 오른쪽, z는 큰 화면 아래쪽(카메라 쪽). 차 머리 방향 = (sin yaw, cos yaw). 거리는 m, 시간은 초.
 'use strict';
@@ -319,4 +319,6 @@ function botThink(w, c, h) {
   }
 }
 
-module.exports = { P, RINGS, DROP_AT, FINAL_AT, FINAL_RATE, WARN, COUNT, LOBBY_R, startRing, createWorld, addCar, removeCar, getCar, startRound, toLobby, step, safeR, BOT_LEVELS, setBotLevel };
+const API = { P, RINGS, DROP_AT, FINAL_AT, FINAL_RATE, WARN, COUNT, LOBBY_R, startRing, createWorld, addCar, removeCar, getCar, startRound, toLobby, step, safeR, BOT_LEVELS, setBotLevel };
+if (typeof module === 'object' && module.exports) module.exports = API; // 서버 · 시험 도구 (Node)
+else globalThis.BumpSim = API;                                           // 혼자 연습 페이지 (브라우저, public/practice.html)
