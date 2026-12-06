@@ -309,6 +309,8 @@ const server = http.createServer((req, res) => {
     return sendFile(res, path.join(PUBLIC_DIR, 'host.html'));
   }
   if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
+  if (p === '/sim.js') return sendFile(res, path.join(__dirname, 'sim.js')); // 혼자 연습(/practice.html)이 브라우저에서 같은 규칙을 돌림
+  if (p === '/practice') { res.writeHead(302, { Location: '/practice.html' }); return res.end(); }
   if (p === '/hub.js') { // 허브 연결 스크립트 (허브 없이 켰으면 window.HUB = null)
     res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store' });
     if (!HUB_URL) return res.end('window.HUB = null;');
