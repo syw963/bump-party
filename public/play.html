@@ -26,7 +26,9 @@
   #bar i { width: 16px; height: 16px; border-radius: 50%; background: var(--me); flex: none; }
   #bar b { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #status { flex: 1; text-align: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #bar button { font: inherit; font-size: 13px; color: var(--dim); background: rgba(255,255,255,.1); border: 0; border-radius: 999px; padding: 6px 12px; }
+  #bar button { font: inherit; font-size: 13px; color: var(--dim); background: rgba(255,255,255,.1); border: 0; border-radius: 999px; padding: 6px 12px; flex: none; }
+  #teamBtn { display: none; color: #fff !important; background: var(--me) !important; font-weight: 800; }
+  #teamBtn.on { display: block; }
   .zone { position: absolute; top: 44px; bottom: 0; width: 50%; }
   #zl { left: 0; } #zr { right: 0; }
   #pad.swap #zl { left: auto; right: 0; } #pad.swap #zr { right: auto; left: 0; }
@@ -64,7 +66,7 @@
 </section>
 
 <div id="pad">
-  <div id="bar"><i></i><b id="myname"></b><span id="status"></span><button id="swapBtn">좌우 바꾸기</button><button id="leave">나가기</button></div>
+  <div id="bar"><i></i><b id="myname"></b><span id="status"></span><button id="teamBtn">팀 바꾸기</button><button id="swapBtn">좌우 바꾸기</button><button id="leave">나가기</button></div>
   <div class="zone" id="zl"><div id="base"><div id="knob"></div></div><div class="hint"><b>스틱</b>: 미는 쪽으로 가요 (큰 화면 기준)</div></div>
   <div class="zone" id="zr"><div id="dash"><div id="fill"></div><b>돌진</b><small id="dashSub">어디든 누르면 돼요</small></div></div>
   <div id="over"><b id="overT"></b><span id="overS"></span></div>
@@ -113,7 +115,7 @@
       $('myname').textContent = m.name; show('pad'); layout(); sendStick(true);
       return;
     }
-    if (m.t === 'me') { st = m; paint(); return; }
+    if (m.t === 'me') { st = m; if (m.col) document.documentElement.style.setProperty('--me', m.col); paint(); return; } // (팀전이면 내 색이 팀 색으로 바뀜)
     if (m.t === 'fx') {
       if (m.k === 'hit') { flash(m.dash ? '#ffd23a' : '#ffffff'); vibe(m.pow > 9 ? [90, 30, 90] : m.pow > 5 ? 70 : 25); }
       else if (m.k === 'fall') { flash('#ff3d5a'); vibe([250]); }
@@ -132,6 +134,7 @@
   $('go').onclick = join;
   $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') join(); });
   $('leave').onclick = function () { autoJoin = false; send({ t: 'leave' }); };
+  $('teamBtn').onclick = function () { send({ t: 'team' }); }; // 팀전 대기실에서만 보임
   function show(which) { $('join').classList.toggle('on', which === 'join'); $('pad').classList.toggle('on', which === 'pad'); }
   // 화면이 꺼지지 않게 (되는 브라우저만)
   var lock = null;
@@ -143,10 +146,20 @@
     if (!st) return;
     var s = '', over = null, gold = false;
     var rd = st.rounds ? st.round + '/' + st.rounds + ' 라운드 · ' : '';
-    if (st.mode === 'lobby') s = '대기실 (' + st.total + '명)' + (st.rec && st.rec.games ? ' · 내 기록 ' + st.rec.games + '경기 ' + st.rec.wins + '우승' : ' · 자유롭게 몰아 보세요');
-    else if (st.wait) { s = '경기 중'; over = ['잠깐만요', '다음 라운드부터 함께해요']; }
-    else if (st.mode === 'count') s = rd + '곧 출발!';
-    else if (st.mode === 'play') {
+    var team = st.tm >= 0, tn = team ? st.tname + ' 팀' : '';
+    $('teamBtn').classList.toggle('on', team && st.mode === 'lobby');
+    if (st.mode === 'lobby') s = team ? tn + ' · 대기실 (' + st.total + '명)' : '대기실 (' + st.total + '명)' + (st.rec && st.rec.games ? ' · 내 기록 ' + st.rec.games + '경기 ' + st.rec.wins + '우승' : ' · 자유롭게 몰아 보세요');
+    else if (st.wait) { s = '경기 중'; over = ['잠깐만요', '다음 라운드부터 함께해요' + (team ? ' (' + tn + ')' : '')]; }
+    else if (st.mode === 'count') s = rd + (team ? tn + ' · ' : '') + '곧 출발!';
+    else if (team && st.mode === 'play') { // 팀전: 우리 팀 대 상대에 남은 차
+      s = rd + tn + ' ' + st.ta + ' : ' + st.ea + ' 상대 · ' + st.tw + '승';
+      if (!st.alive) over = ['탈락', (st.by ? st.by + '에게 밀려났어요' : '혼자 떨어졌어요') + ' · 우리 팀 ' + st.ta + '명 남음'];
+    } else if (team && st.mode === 'over') {
+      var tsum = '우리 팀 ' + st.tw + '승';
+      if (st.phase === 'final') { s = '경기 끝'; gold = st.rank === 1; over = [gold ? '우리 팀 우승!' : '우리 팀 ' + st.rank + '위', tsum + (st.allKos ? ' · 내가 밀어낸 사람 ' + st.allKos + '명' : '')]; }
+      else if (st.phase === 'board') { s = rd + '점수판'; gold = st.rank === 1; over = ['지금 ' + st.rank + '위', tsum + ' · 곧 다음 라운드']; }
+      else { s = rd + (st.winner ? st.winner + ' 승리' : '끝'); gold = !!st.won; over = [st.won ? '우리 팀 승리!' : (st.winner || '상대') + ' 승리', tsum + (st.kos ? ' · 내가 밀어낸 사람 ' + st.kos + '명' : '')]; }
+    } else if (st.mode === 'play') {
       s = rd + '남은 사람 ' + st.n + '/' + st.total + ' · ' + st.pts + '점';
       if (!st.alive) over = ['탈락 · ' + st.place + '등', st.by ? st.by + '에게 밀려났어요' : '혼자 떨어졌어요'];
     } else if (st.mode === 'over') {

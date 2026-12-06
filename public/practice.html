@@ -33,6 +33,9 @@
   .seg { display: flex; background: #2a3150; border-radius: 12px; padding: 3px; gap: 2px; }
   .seg button { min-width: 48px; height: 36px; padding: 0 12px; border-radius: 9px; font-weight: 800; font-size: 15px; background: none; color: var(--dim); }
   .seg button.on { background: #fff; color: #1a2036; }
+  .seg button:disabled { opacity: .3; cursor: default; }
+  #teamInfo { font-size: 14px; color: var(--dim); font-weight: 700; }
+  #teamInfo b { font-weight: 900; }
   .colors { display: flex; gap: 6px; flex-wrap: wrap; }
   .colors button { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; }
   .colors button.on { border-color: #fff; }
@@ -57,6 +60,8 @@
   #top small { display: block; font-size: 12px; font-weight: 600; color: var(--dim); margin-top: 1px; }
   #top.warn small { color: #ff98a6; }
   #top em { font-style: normal; color: var(--gold); margin-right: 8px; }
+  #top b { font-weight: 900; }
+  #top s { text-decoration: none; color: var(--dim); margin: 0 5px; font-weight: 600; }
   #mine { position: absolute; right: 12px; top: 8px; padding: 6px 12px; font-size: 13px; font-weight: 800; z-index: 4; pointer-events: none; white-space: nowrap; }
   #mine i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--me); margin-right: 6px; vertical-align: -1px; }
   .hbtn { position: absolute; top: 8px; height: 32px; padding: 0 13px; border-radius: 999px; background: rgba(18,22,38,.62); border: 1.5px solid rgba(255,255,255,.55); font-size: 13px; font-weight: 800; z-index: 8; }
@@ -119,6 +124,13 @@
   #board .r .p { width: 58px; text-align: right; flex: none; font-size: 19px; font-weight: 900; }
   #board .r .p small { font-size: 12px; font-weight: 600; color: var(--dim); margin-left: 2px; }
   #board .how { text-align: center; color: var(--dim); font-size: 12px; margin: 8px 0 0; }
+  /* 팀전 점수판: 팀 이름 아래에 팀원 */
+  #board .r.tr { padding: 6px 10px; }
+  #board .r.tr .nm { white-space: normal; }
+  #board .r.tr .nm small { display: block; margin: 0; white-space: normal; line-height: 1.3; }
+  #board .r.tr .nm small b { color: #fff; font-weight: 700; }
+  #board .r.tr .mb { white-space: nowrap; } /* (줄이 넘어가도 이름 중간에서 끊기지 않게) */
+  #board .r.tr i { width: 18px; height: 18px; }
   #board .btns { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
   #board .btns button { height: 46px; padding: 0 22px; border-radius: 14px; background: #2f8bff; font-size: 17px; font-weight: 900; }
   #board .btns button.alt { background: rgba(255,255,255,.14); }
@@ -136,7 +148,8 @@
     <div class="row"><label>봇</label><div class="step"><button id="botm">−</button><span id="bots">3</span><button id="botp">+</button></div></div>
     <div class="row"><label>봇 실력</label><div class="seg" id="lvl"><button data-v="easy">쉬움</button><button data-v="normal">보통</button><button data-v="hard">어려움</button></div></div>
     <div class="row"><label>라운드</label><div class="seg" id="rnd"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button><button data-v="7">7</button></div></div>
-    <div class="row"><label>내 색</label><div class="colors" id="colors"></div></div>
+    <div class="row"><label>방식</label><div class="seg" id="tms"><button data-v="0">개인전</button><button data-v="2">2팀</button><button data-v="3">3팀</button><button data-v="4">4팀</button></div><span id="teamInfo"></span></div>
+    <div class="row" id="colorRow"><label>내 색</label><div class="colors" id="colors"></div></div>
     <div class="row"><label>조작</label><button class="opt" id="swap">스틱 왼쪽 · 돌진 오른쪽</button></div>
   </div>
   <div class="card"><h2>내 기록 (이 기기에만 저장돼요)</h2><div id="recs"></div></div>
@@ -145,6 +158,7 @@
     <b>왼쪽 엄지</b>를 누르고 밀면 그쪽으로 가요 (위로 밀면 화면 위쪽). <b>오른쪽 아무 데나</b> 누르면 보는 방향으로 돌진해요 (2.5초마다).
     원판 밖으로 밀려나면 탈락, 바깥 고리는 시간이 지나면 빨갛게 깜빡이다 떨어져요.<br>
     점수 = 나보다 먼저 떨어진 차 수 + 라운드 1등 3점 + 밀어낼 때마다 2점. 라운드 점수를 더해 가장 높으면 우승이에요.<br>
+    <b>팀전</b>(2 · 3 · 4팀)은 봇과 팀을 나눠요. 나는 늘 빨강 팀이고, 끝까지 남은 팀이 그 라운드를 이겨요. 가장 많이 이긴 팀이 우승이에요 (5라운드면 먼저 3승). 같은 팀끼리는 부딪혀도 거의 안 밀려요.<br>
     <b>몸풀기</b>는 점수 없이 봇들과 자유롭게 몰아 보는 곳이에요 (떨어져도 바로 돌아와요).
     키보드: 방향키 · WASD 이동, 스페이스 돌진, Esc 나가기.<br>
     여럿이 큰 화면으로 하는 원래 경기는 컴퓨터에서 서버(<code>node server.js</code> 또는 허브)로 열어요.
@@ -207,8 +221,16 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('bump-practice-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('bump-practice-' + k, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 진행 */ } },
 };
-const SET = Object.assign({ bots: 3, level: 'normal', rounds: 3, color: 0, swap: false }, store.get('set', {}));
+const TEAMS = S.TEAMS, TEAM_NS = [0, 2, 3, 4]; // 팀전: 0이면 개인전. 나는 늘 첫 팀(빨강)
+const SET = Object.assign({ bots: 3, level: 'normal', rounds: 3, color: 0, swap: false, teams: 0 }, store.get('set', {}));
 SET.bots = Math.max(1, Math.min(7, SET.bots | 0)); if (!LEVELS.includes(SET.level)) SET.level = 'normal'; if (!ROUNDS.includes(SET.rounds)) SET.rounds = 3;
+if (!TEAM_NS.includes(SET.teams)) SET.teams = 0;
+// 팀 나누기: 나는 빨강, 봇은 차가 적은 팀부터 (같으면 앞 팀부터) 채움. 돌려주는 값: 차 순서대로 팀 번호 (맨 앞이 나)
+function teamSplit() {
+  const n = Math.min(SET.teams, SET.bots + 1), size = new Array(n).fill(0), out = [];
+  for (let k = 0; k <= SET.bots; k++) { const t = k === 0 ? 0 : size.indexOf(Math.min(...size)); size[t]++; out.push(t); }
+  return { n, size, of: out };
+}
 SET.color = Math.max(0, Math.min(COLORS.length - 1, SET.color | 0)); SET.swap = !!SET.swap;
 const REC = store.get('rec', {}); // 봇 실력 → { games 경기 수, wins 우승, kos 밀어낸 차, rw 라운드 1등, best 한 경기 최고 점수 }
 
@@ -217,20 +239,26 @@ function renderLobby() {
   $('bots').textContent = SET.bots; $('botm').disabled = SET.bots <= 1; $('botp').disabled = SET.bots >= 7;
   for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === SET.level);
   for (const b of $('rnd').children) b.classList.toggle('on', +b.dataset.v === SET.rounds);
+  if (SET.teams > SET.bots + 1) SET.teams = SET.bots + 1; // (차 수보다 팀이 많을 수는 없음)
+  for (const b of $('tms').children) { b.classList.toggle('on', +b.dataset.v === SET.teams); b.disabled = +b.dataset.v > SET.bots + 1; }
+  const sp = teamSplit();
+  $('teamInfo').innerHTML = SET.teams ? sp.size.map((n, t) => `<b style="color:${TEAMS[t].color}">${TEAMS[t].name} ${n}</b>`).join(' : ') + ' · 나는 빨강 팀' : '';
+  $('colorRow').hidden = SET.teams > 0; // (팀전에서는 팀 색을 씀)
   const cs = $('colors'); if (!cs.children.length) COLORS.forEach((c, i) => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', '색 ' + (i + 1)); b.onclick = () => { SET.color = i; save(); }; cs.appendChild(b); });
   [...cs.children].forEach((b, i) => b.classList.toggle('on', i === SET.color));
   $('swap').textContent = SET.swap ? '스틱 오른쪽 · 돌진 왼쪽' : '스틱 왼쪽 · 돌진 오른쪽';
   $('recs').innerHTML = LEVELS.map((lv) => {
-    const r = REC[lv];
-    return `<div class="${lv === SET.level ? 'sel' : ''}"><b>${LV_NAME[lv]} 봇</b>${r && r.games ? `${r.games}경기 · 우승 ${r.wins}<br>밀어낸 차 ${r.kos}<br>최고 ${r.best}점` : '아직 없어요'}</div>`;
+    const r = REC[lv], solo = r && r.games ? `${r.games}경기 · 우승 ${r.wins}<br>밀어낸 차 ${r.kos}<br>최고 ${r.best}점` : '', team = r && r.tg ? `팀전 ${r.tg}경기 · 우승 ${r.tw || 0}` : '';
+    return `<div class="${lv === SET.level ? 'sel' : ''}"><b>${LV_NAME[lv]} 봇</b>${[solo, team].filter(Boolean).join('<br>') || '아직 없어요'}</div>`;
   }).join('');
-  $('go').textContent = `시작! (${SET.rounds}라운드)`;
+  $('go').textContent = SET.teams ? `시작! (${sp.size.join(' 대 ')} · ${SET.rounds}라운드)` : `시작! (${SET.rounds}라운드)`;
 }
 function save() { store.set('set', SET); renderLobby(); }
 $('botm').onclick = () => { SET.bots = Math.max(1, SET.bots - 1); save(); };
 $('botp').onclick = () => { SET.bots = Math.min(7, SET.bots + 1); save(); };
 for (const b of $('lvl').children) b.onclick = () => { SET.level = b.dataset.v; save(); };
 for (const b of $('rnd').children) b.onclick = () => { SET.rounds = +b.dataset.v; save(); };
+for (const b of $('tms').children) b.onclick = () => { SET.teams = +b.dataset.v; save(); };
 $('swap').onclick = () => { SET.swap = !SET.swap; save(); };
 
 // ---------- 소리 (host.html과 같음. 파일 없이 웹 오디오로 만듦. 화면을 한 번 눌러야 켜짐) ----------
@@ -274,6 +302,7 @@ const sfx = (() => {
     win() { if (!ac) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'triangle', 0.25, i * 0.13)); },
     tick() { if (!ac) return; tone(720, 0.07, 'triangle', 0.1); },
     final() { if (!ac) return; [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i === 6 ? 0.9 : 0.2, 'triangle', 0.26, i * 0.16)); [262, 330, 392].forEach((f) => tone(f, 1.2, 'sine', 0.14, 0.96)); },
+    bump(pow) { if (!ac || pow < 2) return; const now = performance.now(); if (now - lastHit < 80) return; lastHit = now; tone(130, 0.12, 'sine', Math.min(0.3, 0.08 + pow * 0.02), 0, 80); }, // 같은 팀끼리 툭
   };
 })();
 addEventListener('pointerdown', sfx.on); addEventListener('keydown', sfx.on);
@@ -345,9 +374,9 @@ function nameSprite(name, color) {
 }
 function makeCar(id) {
   const p = people.get(id) || { name: '?', color: '#888888' };
-  const g = new THREE.Group(), col = new THREE.Color(p.color), mine = id === ME;
+  const g = new THREE.Group(), col = new THREE.Color(p.color), mine = id === ME, tc = world.teams && TEAMS[p.team] ? TEAMS[p.team].color : null; // tc: 팀전이면 팀 색
   const add = (geo, mat, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, z || 0); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.CylinderGeometry(0.97, 1.0, 0.36, 36), new THREE.MeshStandardMaterial({ color: '#23262f', roughness: 0.7 }), 0.26);
+  add(new THREE.CylinderGeometry(0.97, 1.0, 0.36, 36), new THREE.MeshStandardMaterial({ color: tc ? new THREE.Color(tc).multiplyScalar(0.82) : '#23262f', roughness: 0.7 }), 0.26); // 범퍼 (팀전에서는 팀 색)
   add(new THREE.CylinderGeometry(0.66, 0.86, 0.5, 36), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }), 0.66);
   add(new THREE.BoxGeometry(0.56, 0.2, 0.34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.35 }), 0.62, 0.78);
   add(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshStandardMaterial({ color: '#ffe2c4', roughness: 0.8 }), 1.12, -0.05);
@@ -362,7 +391,7 @@ function makeCar(id) {
     arrow = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 16), new THREE.MeshBasicMaterial({ color: col }));
     arrow.rotation.x = Math.PI; arrow.position.y = 4.1; g.add(arrow); // 머리 위에서 아래를 가리키는 표시
   }
-  const label = nameSprite(p.name, p.color); g.add(label);
+  const label = nameSprite(p.name, tc || p.color); g.add(label);
   scene.add(g);
   return { g, ring, label, halo, arrow, spin: 0 };
 }
@@ -378,15 +407,18 @@ function burst(x, z, pow, dash) {
 
 // ---------- 경기 (서버 대신) ----------
 let world = null, mode = 'off';      // off: 설정 화면, warm: 몸풀기(대기실처럼 자유 주행), match: 경기
-let match = null;                     // { round, rounds, phase: 'play' | 'board' | 'final', until, score: Map(id → 점수) }
-const people = new Map();             // id → { name, color, bot }
+let match = null;                     // { round, rounds, phase: 'play' | 'board' | 'final', until, score: Map(id → 점수), teams, tscore: 팀별 승수 }
+const people = new Map();             // id → { name, color, bot, team }
 let clock = 0, slowUntil = 0, fast = false, acc = 0, timeK = 1, auto = false; // clock: 이 페이지의 시계(초, 화면이 꺼져 있으면 멈춤)
 function setupWorld() {
   world = S.createWorld(); people.clear(); clearViews(); shownRing = -1; acc = 0;
   const mine = COLORS[SET.color], others = COLORS.filter((c) => c !== mine);
-  people.set(ME, { name: '나', color: mine, bot: false });
-  S.addCar(world, ME);
-  for (let k = 0; k < SET.bots; k++) { const id = k + 2; people.set(id, { name: '봇 ' + (k + 1), color: others[k % others.length], bot: true }); S.addCar(world, id, { bot: SET.level }); }
+  const sp = teamSplit(), T = world.teams = SET.teams ? sp.n : 0, used = new Array(T).fill(0); // 팀전이면 색은 팀 색 (같은 팀 안에서는 밝기만 다름)
+  const col = (k, solo) => (T ? S.teamShade(sp.of[k], used[sp.of[k]]++) : solo), team = (k) => (T ? sp.of[k] : -1);
+  people.set(ME, { name: '나', color: col(0, mine), bot: false, team: team(0) });
+  S.addCar(world, ME, { team: team(0) });
+  for (let k = 0; k < SET.bots; k++) { const id = k + 2; people.set(id, { name: '봇 ' + (k + 1), color: col(k + 1, others[k % others.length]), bot: true, team: team(k + 1) }); S.addCar(world, id, { bot: SET.level, team: team(k + 1) }); }
+  document.documentElement.style.setProperty('--me', people.get(ME).color);
 }
 function enterGame(kind) {
   sfx.on(); keepAwake(); if (window.__fs.supported) window.__fs.enter();
@@ -401,7 +433,8 @@ function enterGame(kind) {
 function startMatch() {
   if (world.mode !== 'lobby') S.toLobby(world);
   mode = 'match'; fast = false; slowUntil = 0;
-  match = { round: 1, rounds: SET.rounds, phase: 'play', until: Infinity, score: new Map() };
+  match = { round: 1, rounds: SET.rounds, phase: 'play', until: Infinity, score: new Map(), teams: world.teams,
+    tscore: Array.from({ length: world.teams }, (_, i) => ({ team: i, wins: 0, kos: 0, gain: 0 })) };
   for (const id of people.keys()) match.score.set(id, { id, ...people.get(id), pts: 0, kos: 0, wins: 0, gain: 0, place: 0 });
   S.startRound(world);
   $('matchNow').hidden = true; $('mine').hidden = false;
@@ -415,13 +448,22 @@ function toLobby() {
 // 라운드가 끝나면 점수를 더함 (server.js scoreRound와 같은 계산)
 function scoreRound() {
   for (const s of match.score.values()) { s.gain = 0; s.place = 0; }
+  for (const t of match.tscore) t.gain = 0;
   for (const c of world.cars) {
     if (!(c.place > 0)) continue;
     const s = match.score.get(c.id); if (!s) continue;
-    s.gain = (world.n0 - c.place) + (c.place === 1 ? PTS_WIN : 0) + PTS_KO * c.kos;
-    s.pts += s.gain; s.kos += c.kos; s.place = c.place; if (c.place === 1) s.wins++;
+    if (match.teams) { s.gain = c.kos; match.tscore[c.team].kos += c.kos; } // 팀전: 개인 점수는 없고 밀어낸 수만
+    else { s.gain = (world.n0 - c.place) + (c.place === 1 ? PTS_WIN : 0) + PTS_KO * c.kos; s.pts += s.gain; }
+    s.kos += c.kos; s.place = c.place; if (c.place === 1) s.wins++;
   }
+  if (match.teams) for (const t of world.winTeams) { match.tscore[t].wins++; match.tscore[t].gain = 1; } // 이긴 팀 1승
 }
+// 팀 순위표: 승수 → 밀어낸 수 순 (server.js teamTable과 같은 계산)
+function teamTable() {
+  const mem = (t) => [...match.score.values()].filter((s) => s.team === t);
+  return S.teamRows(match.tscore.map((t) => ({ team: t.team, name: TEAMS[t.team].name, color: TEAMS[t.team].color, wins: t.wins, kos: t.kos, gain: t.gain, members: mem(t.team) })));
+}
+const myTeam = () => (people.get(ME) || {}).team;
 // 점수표: 점수 → 밀어낸 차 → 라운드 1등 순. 점수가 같으면 같은 등수
 function table() {
   if (!match) return [];
@@ -433,6 +475,11 @@ let lastNewBest = false;
 function finishMatch() {
   const rows = table(), my = rows.find((r) => r.id === ME);
   lastNewBest = false;
+  if (match.teams) { // 팀전 기록은 따로 (경기 수 · 우승)
+    const r = REC[SET.level] || (REC[SET.level] = { games: 0, wins: 0, kos: 0, rw: 0, best: 0 }), mine = teamTable().find((t) => t.team === myTeam());
+    r.tg = (r.tg || 0) + 1; if (mine && mine.rank === 1) r.tw = (r.tw || 0) + 1;
+    store.set('rec', REC); return;
+  }
   if (!my || match.round < match.rounds) return;
   const r = REC[SET.level] || (REC[SET.level] = { games: 0, wins: 0, kos: 0, rw: 0, best: 0 });
   lastNewBest = r.games > 0 && my.pts > r.best;
@@ -442,7 +489,7 @@ function finishMatch() {
 function matchFlow() { // 승자 표시 → 점수판 → 다음 라운드 … → 최종 결과 (최종 결과는 버튼을 누를 때까지 그대로)
   if (!match || world.mode !== 'over' || clock < match.until) return;
   if (match.phase === 'play') {
-    const last = match.round >= match.rounds;
+    const last = match.round >= match.rounds || (match.teams > 0 && S.teamDecided(match.tscore, match.rounds - match.round)); // 팀전은 승부가 정해지면 끝
     match.phase = last ? 'final' : 'board'; match.until = last ? Infinity : clock + BOARD_S;
     if (last) finishMatch();
     paintBoard();
@@ -455,7 +502,8 @@ function matchFlow() { // 승자 표시 → 점수판 → 다음 라운드 … �
 
 // ---------- 화면 글자 ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const tag = (id) => { const p = people.get(id); return p ? `<b style="color:${p.color}">${esc(p.name)}</b>` : '<b>?</b>'; };
+const tcol = (p) => (world && world.teams && TEAMS[p.team] ? TEAMS[p.team].color : p.color); // 글자로 쓸 색: 팀전에서는 팀 색
+const tag = (id) => { const p = people.get(id); return p ? `<b style="color:${tcol(p)}">${esc(p.name)}</b>` : '<b>?</b>'; };
 let boardKey = '';
 function paintBoard() {
   const B = $('board'), m = match;
@@ -463,13 +511,25 @@ function paintBoard() {
   const key = m.phase + m.round; if (key === boardKey) return; boardKey = key;
   const fin = m.phase === 'final', rows = table(), top = rows.filter((r) => r.rank === 1), my = rows.find((r) => r.id === ME);
   $('big').classList.remove('on');
-  let h = fin
+  let h;
+  if (m.teams) { // 팀전: 팀마다 한 줄 (승수), 팀원과 밀어낸 수는 그 아래 작게
+    const tr = teamTable(), ttop = tr.filter((r) => r.rank === 1), won = tr.filter((r) => r.gain > 0), mine = tr.find((r) => r.team === myTeam()), iWon = mine && mine.rank === 1;
+    h = fin
+      ? `<h2><span>최종 결과</span></h2><div class="champ" style="color:${ttop[0] ? ttop[0].color : '#fff'}">${iWon ? '우리 팀 우승!' : ttop.map((r) => r.name + ' 팀').join(' · ') + ' 우승'}</div>`
+        + `<p class="note">${m.round}라운드 만에 끝 · ${LV_NAME[SET.level]} 봇 ${SET.bots}대${ttop.length > 1 ? ' · 공동 우승' : ''}${mine && !iWon ? ` · 우리 팀은 ${mine.rank}위` : ''}</p>`
+      : `<h2>${m.round}라운드 <span style="color:${won[0] ? won[0].color : ''}">${won.length ? won.map((r) => r.name + ' 팀').join(' · ') + ' 승리' : '끝'}</span></h2><p class="note">${m.round + 1 >= m.rounds ? '다음이 마지막 라운드' : `다음은 ${m.round + 1}라운드 (모두 ${m.rounds}라운드)`}</p>`;
+    h += tr.map((r, i) => `<div class="r tr${r.rank === 1 ? ' top' : ''}${r.team === myTeam() ? ' me' : ''}" style="animation-delay:${i * 0.05}s"><u>${r.rank}위</u><i style="background:${r.color}"></i><span class="nm"><span style="color:${r.color}">${r.name} 팀</span><small>${r.members.map((p) => `<span class="mb">${esc(p.name)}${p.kos ? `<b>(${p.kos})</b>` : ''}</span>`).join(' · ')}</small></span><span class="ko">${r.kos ? '밀어냄 ' + r.kos : ''}</span><span class="g">${fin || !r.gain ? '' : '+1승'}</span><span class="p" data-a="${fin ? r.wins : r.wins - r.gain}" data-b="${r.wins}">${fin ? r.wins : r.wins - r.gain}<small>승</small></span></div>`).join('');
+    h += fin ? '<div class="btns"><button id="again">다시 하기</button><button class="alt" id="back">설정으로</button></div>'
+      : '<p class="how">끝까지 남은 팀이 라운드 승리 · 가장 많이 이긴 팀이 우승 · 괄호 안은 밀어낸 수</p><button class="skip" id="skip">바로 다음 라운드 ▶</button>';
+  } else {
+  h = fin
     ? `<h2><span>최종 결과</span></h2><div class="champ" style="color:${top[0] ? top[0].color : '#fff'}">${my && my.rank === 1 ? '우승!' : top.map((r) => esc(r.name)).join(' · ') + ' 우승'}</div>`
       + `<p class="note">${m.round}라운드 합산 · ${LV_NAME[SET.level]} 봇 ${SET.bots}대${top.length > 1 ? ' · 공동 우승' : ''}${my && my.rank !== 1 ? ` · 나는 ${my.rank}위` : ''}${lastNewBest ? ' · <b>내 최고 점수!</b>' : ''}</p>`
     : `<h2>${m.round}라운드 끝 <span>점수</span></h2><p class="note">${m.round + 1 >= m.rounds ? '다음이 마지막 라운드' : `다음은 ${m.round + 1}라운드 (모두 ${m.rounds}라운드)`}</p>`;
   h += rows.map((r, i) => `<div class="r${r.rank === 1 ? ' top' : ''}${r.id === ME ? ' me' : ''}" style="animation-delay:${i * 0.05}s"><u>${r.rank}위</u><i style="background:${r.color}"></i><span class="nm">${esc(r.name)}${r.place === 1 && !fin ? '<small>이번 1등</small>' : ''}</span><span class="ko">${r.kos ? '밀어냄 ' + r.kos : ''}</span><span class="g">${fin || !r.place ? '' : '+' + r.gain}</span><span class="p" data-a="${fin ? r.pts : r.pts - r.gain}" data-b="${r.pts}">${fin ? r.pts : r.pts - r.gain}<small>점</small></span></div>`).join('');
   h += fin ? '<div class="btns"><button id="again">다시 하기</button><button class="alt" id="back">설정으로</button></div>'
     : '<p class="how">점수 = 나보다 먼저 떨어진 차 수 + 1등 3점 + 밀어낼 때마다 2점</p><button class="skip" id="skip">바로 다음 라운드 ▶</button>';
+  }
   B.innerHTML = h; B.classList.add('on'); B.scrollTop = 0;
   if (fin) { $('again').onclick = () => startMatch(); $('back').onclick = toLobby; sfx.final(); return; }
   $('skip').onclick = () => { if (match && match.phase === 'board') match.until = clock; };
@@ -489,7 +549,8 @@ function feed(html) { const f = $('feed'), d = document.createElement('div'); d.
 let shake = 0, lastCount = 0, slowT = 0;
 function onEvents(list) {
   for (const e of list) {
-    if (e.k === 'hit') {
+    if (e.k === 'hit' && e.mate) { burst(e.x, e.z, e.pow * 0.4, false); sfx.bump(e.pow); } // 같은 팀끼리: 작게 툭 (번쩍임 · 흔들림 없음)
+    else if (e.k === 'hit') {
       burst(e.x, e.z, e.pow, e.dash); sfx.hit(e.pow, e.dash);
       if (e.pow > 4) shake = Math.max(shake, Math.min(0.9, e.pow * (e.dash ? 0.05 : 0.03)));
       if ((e.a === ME || e.b === ME) && e.pow >= 2) { flash(e.dash ? '#ffd23a' : '#ffffff'); vibe(e.pow > 9 ? [90, 30, 90] : e.pow > 5 ? 70 : 25); }
@@ -504,6 +565,12 @@ function onEvents(list) {
       slowUntil = clock + SLOW_S; slowT = 1; fast = false;
       if (!match) continue;
       scoreRound(); match.until = clock + SLOW_S + OVER_S;
+      if (e.teams) { // 팀전: 이긴 팀
+        const mine = e.teams.includes(myTeam()), me = S.getCar(world, ME), ts = match.tscore[myTeam()];
+        const sub = `${match.round}라운드 · 우리 팀 ${ts ? ts.wins : 0}승${e.draw ? ' · 같이 떨어짐' : ''}${me && me.kos ? ` · 내가 밀어낸 차 ${me.kos}` : ''}`;
+        big((mine ? '우리 팀 승리!' : e.teams.length ? e.teams.map((t) => TEAMS[t].name + ' 팀').join(' · ') + ' 승리!' : '이긴 팀 없음') + `<small>${sub}</small>`, 5000, mine ? '#ffd23a' : e.teams.length ? TEAMS[e.teams[0]].color : '#fff');
+        sfx.win(); continue;
+      }
       const w = people.get(e.winner), my = match.score.get(ME), won = e.winner === ME || (e.draw && my && my.place === 1);
       const sub = won ? `${match.round}라운드 1등 · +${my.gain}점${e.draw ? ' · 같이 떨어짐' : ''}` : `나는 ${my && my.place ? my.place + '등' : '-'} · +${my ? my.gain : 0}점`;
       big((won ? '이겼다!' : w ? `${esc(w.name)} 승리!` : '승자 없음') + `<small>${sub}</small>`, 5000, won ? '#ffd23a' : w ? w.color : '#fff');
@@ -523,10 +590,15 @@ function paintHud() {
     let alive = 0; for (const c of world.cars) if (c.alive) alive++;
     warn = world.warn > 0 || world.final;
     const sub = world.final ? '원판이 계속 줄어들어요!' : world.warn > 0 ? `바깥 고리가 떨어져요! ${Math.ceil(world.warn)}` : `다음 고리까지 ${Math.ceil(world.toDrop)}초`;
+    if (m.teams) { // 팀전: 팀마다 남은 차 수
+      const left = m.tscore.map(() => 0); for (const c of world.cars) if (c.alive && left[c.team] != null) left[c.team]++;
+      top = `<em>${m.round} / ${m.rounds} 라운드</em>` + left.map((n, t) => `<b style="color:${TEAMS[t].color}">${TEAMS[t].name} ${n}</b>`).join('<s>:</s>') + `<small>${sub}</small>`;
+    } else
     top = `<em>${m.round} / ${m.rounds} 라운드</em>남은 차 ${alive} / ${world.n0}<small>${sub}</small>`;
   } else if (world.mode === 'over' && m && m.phase === 'play') top = `<em>${m.round} / ${m.rounds} 라운드</em>끝`;
   put('top', 'html', top); put('top', 'warn', warn);
-  if (m) { const my = m.score.get(ME), rank = table().find((r) => r.id === ME); put('mine', 'html', `<i></i>내 점수 ${my ? my.pts : 0}점${m.round > 1 || m.phase !== 'play' ? ` · ${rank ? rank.rank : '-'}위` : ''}`); }
+  if (m && m.teams) put('mine', 'html', `<i></i>` + m.tscore.map((t) => `<span style="color:${TEAMS[t.team].color}">${t.wins}</span>`).join(' : ') + '승'); // 팀전: 팀별 승수 (맨 앞이 우리 팀)
+  else if (m) { const my = m.score.get(ME), rank = table().find((r) => r.id === ME); put('mine', 'html', `<i></i>내 점수 ${my ? my.pts : 0}점${m.round > 1 || m.phase !== 'play' ? ` · ${rank ? rank.rank : '-'}위` : ''}`); }
   put('danger', 'on', !!(me && world.mode === 'play' && me.alive && Math.hypot(me.x, me.z) > S.safeR(world) - 0.3));
   // 돌진 버튼: 다시 쓸 수 있을 때까지 고리가 차오름
   const cd = me ? Math.max(0, me.cd) : 0, k = cd > 0 ? 1 - cd / P.DASH_CD : 1;
@@ -536,7 +608,10 @@ function paintHud() {
   const out = mode === 'match' && world.mode === 'play' && me && !me.alive;
   put('out', 'on', out);
   put('game', 'idle', !!(out || (m && m.phase !== 'play')));
-  if (out) { const by = people.get(me.by); put('outT', 'text', `탈락 · ${me.place}등`); put('outS', 'text', by ? `${by.name}에게 밀려났어요` : '혼자 떨어졌어요'); put('ff', 'on', fast); }
+  if (out) {
+    const by = people.get(me.by); let mates = 0; if (world.teams) for (const c of world.cars) if (c.alive && c.team === me.team) mates++;
+    put('outT', 'text', world.teams ? `탈락 · 우리 팀 ${mates}대 남음` : `탈락 · ${me.place}등`); put('outS', 'text', by ? `${by.name}에게 밀려났어요` : '혼자 떨어졌어요'); put('ff', 'on', fast);
+  }
 }
 $('ff').onclick = () => { fast = !fast; };
 $('quit').onclick = toLobby;
