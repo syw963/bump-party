@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BUMP PARTY</title>
+<style>
+  :root { --me: #2f8bff; --dim: rgba(255,255,255,.62); --gold: #ffd23a; --red: #ff3d5a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12162a; color: #fff; font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.on { display: flex; }
+  #join { flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
+  #join h1 { margin: 0; font-size: 40px; letter-spacing: 1px; }
+  #join h1 span { color: var(--gold); }
+  #join p { margin: 0; color: var(--dim); text-align: center; }
+  #name { width: min(300px, 80vw); padding: 14px 16px; font: inherit; font-size: 20px; text-align: center; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; outline: none; -webkit-user-select: text; user-select: text; }
+  #go { width: min(300px, 80vw); padding: 16px; font: inherit; font-size: 22px; font-weight: 800; border: 0; border-radius: 14px; background: #2f8bff; color: #fff; }
+  #msg { min-height: 20px; color: var(--red) !important; font-weight: 700; }
+
+  /* 조작 화면: 폰을 세로로 든 채 화면 회전이 잠겨 있어도 가로 배치가 되게, 세로일 때는 통째로 돌려 그림 */
+  #pad { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; transform-origin: 0 0; touch-action: none; }
+  #pad.on { display: block; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px; background: rgba(255,255,255,.06); z-index: 3; }
+  #bar i { width: 16px; height: 16px; border-radius: 50%; background: var(--me); flex: none; }
+  #bar b { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { flex: 1; text-align: center; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bar button { font: inherit; font-size: 13px; color: var(--dim); background: rgba(255,255,255,.1); border: 0; border-radius: 999px; padding: 6px 12px; }
+  .zone { position: absolute; top: 44px; bottom: 0; width: 50%; }
+  #zl { left: 0; } #zr { right: 0; }
+  #pad.swap #zl { left: auto; right: 0; } #pad.swap #zr { right: auto; left: 0; }
+  #zl::after { content: ''; position: absolute; top: 12%; bottom: 12%; right: 0; border-right: 2px dashed rgba(255,255,255,.12); }
+  #pad.swap #zl::after { right: auto; left: 0; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 13px; color: var(--dim); pointer-events: none; }
+  #base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; left: 50%; top: 46%; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); pointer-events: none; }
+  #knob { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; left: 50%; top: 50%; border-radius: 50%; background: var(--me); opacity: .9; }
+  #dash { position: absolute; left: 7%; right: 7%; top: 8%; bottom: 46px; border-radius: 26px; background: rgba(255,255,255,.08); border: 3px solid var(--me); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; pointer-events: none; }
+  #dash b { font-size: 40px; font-weight: 900; position: relative; }
+  #dash small { font-size: 13px; color: var(--dim); position: relative; margin-top: 4px; }
+  #fill { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background: var(--me); opacity: .45; }
+  #dash.cool { border-color: rgba(255,255,255,.25); } #dash.cool b { opacity: .45; }
+  #dash.hit { transform: scale(.96); }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 5; }
+  #flash.on { opacity: .6; transition: none; }
+  #danger { position: absolute; inset: 0; border: 0 solid var(--red); pointer-events: none; z-index: 4; }
+  #danger.on { border-width: 14px; animation: blink .32s infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .25; } }
+  #over { position: absolute; left: 0; right: 0; top: 44px; bottom: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(10,12,24,.82); z-index: 6; text-align: center; pointer-events: none; }
+  #over.on { display: flex; }
+  #over b { font-size: 44px; font-weight: 900; }
+  #over span { font-size: 18px; color: var(--dim); }
+  #net { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px; text-align: center; font-size: 13px; background: var(--red); display: none; z-index: 9; }
+  #net.on { display: block; }
+</style>
+</head>
+<body>
+<section class="screen on" id="join">
+  <h1>BUMP <span>PARTY</span></h1>
+  <p>원판 밖으로 서로 밀어내요</p>
+  <input id="name" maxlength="12" placeholder="닉네임" autocomplete="off">
+  <button id="go">참가하기</button>
+  <p id="msg"></p>
+</section>
+
+<div id="pad">
+  <div id="bar"><i></i><b id="myname"></b><span id="status"></span><button id="swapBtn">좌우 바꾸기</button><button id="leave">나가기</button></div>
+  <div class="zone" id="zl"><div id="base"><div id="knob"></div></div><div class="hint"><b>스틱</b>: 미는 쪽으로 가요 (큰 화면 기준)</div></div>
+  <div class="zone" id="zr"><div id="dash"><div id="fill"></div><b>돌진</b><small id="dashSub">어디든 누르면 돼요</small></div></div>
+  <div id="over"><b id="overT"></b><span id="overS"></span></div>
+  <div id="danger"></div>
+  <div id="flash"></div>
+</div>
+<div id="net">다시 연결하는 중…</div>
+
+<script src="/hub.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var store = { get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 무시 */ } } };
+  var key = store.get('bump_key');
+  if (!key) { key = ''; var cs = 'abcdefghijklmnopqrstuvwxyz0123456789'; for (var i = 0; i < 24; i++) key += cs[Math.floor(Math.random() * cs.length)]; store.set('bump_key', key); }
+  var HUB = window.HUB || null;
+  var ws = null, retry = 0, me = null, st = null, autoJoin = !!(HUB && HUB.name), DASH_CD = 2.5;
+  $('name').value = (HUB && HUB.name) || store.get('bump_name');
+
+  // ---------- 알림: 아이폰은 진동이 없어서 화면 번쩍임으로, 안드로이드는 진동도 함께 ----------
+  var canVibe = typeof navigator.vibrate === 'function';
+  function vibe(p) { if (canVibe) try { navigator.vibrate(p); } catch (e) { /* 무시 */ } }
+  function flash(color) { var f = $('flash'); f.style.background = color; f.classList.add('on'); setTimeout(function () { f.classList.remove('on'); }, 100); }
+
+  // ---------- 서버 ----------
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  function connect() {
+    try { ws = new WebSocket('ws://' + location.host + '/ws'); } catch (e) { return; }
+    ws.onopen = function () { retry = 0; $('net').classList.remove('on'); if (HUB && HUB.token) send({ t: 'auth', hub: HUB.token }); send({ t: 'hello', key: key }); };
+    ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
+    ws.onclose = function () { $('net').classList.add('on'); retry = Math.min(retry + 1, 6); setTimeout(connect, 400 * retry); };
+    ws.onerror = function () { try { ws.close(); } catch (e) { /* 무시 */ } };
+  }
+  var ERR = { full: '자리가 다 찼어요 (최대 8명)', bad_name: '닉네임을 적어 주세요', acct_in_use: '이 계정은 다른 폰에서 이미 참가 중이에요' };
+  function onMsg(m) {
+    if (m.t === 'you') {
+      if (m.id == null) { // 아직 참가 전 (또는 빠짐)
+        me = null; show('join');
+        if (m.full) $('msg').textContent = ERR.full;
+        else if (autoJoin && $('name').value.trim()) { autoJoin = false; join(); } // 허브에서 닉네임을 갖고 넘어왔으면 바로 참가
+        return;
+      }
+      me = m; if (m.cd) DASH_CD = m.cd;
+      document.documentElement.style.setProperty('--me', m.color);
+      $('myname').textContent = m.name; show('pad'); layout(); sendStick(true);
+      return;
+    }
+    if (m.t === 'me') { st = m; paint(); return; }
+    if (m.t === 'fx') {
+      if (m.k === 'hit') { flash(m.dash ? '#ffd23a' : '#ffffff'); vibe(m.pow > 9 ? [90, 30, 90] : m.pow > 5 ? 70 : 25); }
+      else if (m.k === 'fall') { flash('#ff3d5a'); vibe([250]); }
+      else if (m.k === 'dash') { cdEnd = performance.now() + (m.cd || DASH_CD) * 1000; vibe(15); }
+      return;
+    }
+    if (m.t === 'error') { $('msg').textContent = ERR[m.code] || '참가하지 못했어요'; show('join'); }
+  }
+  function join() {
+    var n = $('name').value.trim();
+    if (!n) { $('msg').textContent = ERR.bad_name; return; }
+    $('msg').textContent = ''; store.set('bump_name', n); if (HUB && HUB.setName) HUB.setName(n);
+    send({ t: 'join', key: key, name: n });
+    keepAwake();
+  }
+  $('go').onclick = join;
+  $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') join(); });
+  $('leave').onclick = function () { autoJoin = false; send({ t: 'leave' }); };
+  function show(which) { $('join').classList.toggle('on', which === 'join'); $('pad').classList.toggle('on', which === 'pad'); }
+  // 화면이 꺼지지 않게 (되는 브라우저만)
+  var lock = null;
+  function keepAwake() { try { if (navigator.wakeLock && !lock) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {}); } catch (e) { /* 무시 */ } }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && me) keepAwake(); });
+
+  // ---------- 상태 글자 ----------
+  function paint() {
+    if (!st) return;
+    var s = '', over = null;
+    if (st.mode === 'lobby') s = '대기실 · 자유롭게 몰아 보세요 (' + st.total + '명)';
+    else if (st.wait) { s = '경기 중'; over = ['잠깐만요', '다음 판부터 함께해요']; }
+    else if (st.mode === 'count') s = '곧 출발!';
+    else if (st.mode === 'play') {
+      s = '남은 사람 ' + st.n + ' / ' + st.total;
+      if (!st.alive) over = ['탈락 · ' + st.place + '등', st.by ? st.by + '에게 밀려났어요' : '혼자 떨어졌어요'];
+    } else if (st.mode === 'over') {
+      s = st.winner ? st.winner + ' 승리' : '끝';
+      over = st.won ? ['우승!', '밀어낸 사람 ' + st.kos + '명'] : [st.place + '등', (st.winner ? st.winner + ' 승리' : '') + (st.kos ? ' · 밀어낸 사람 ' + st.kos + '명' : '')];
+    }
+    $('status').textContent = s;
+    $('danger').classList.toggle('on', !!st.danger);
+    $('over').classList.toggle('on', !!over);
+    if (over) { $('overT').textContent = over[0]; $('overS').textContent = over[1]; $('overT').style.color = st.won ? 'var(--gold)' : '#fff'; }
+  }
+
+  // ---------- 화면 배치: 세로면 통째로 돌려서 가로로 ----------
+  var rotated = false;
+  function layout() {
+    var w = window.innerWidth, h = window.innerHeight, pad = $('pad');
+    rotated = h > w;
+    pad.style.width = (rotated ? h : w) + 'px'; pad.style.height = (rotated ? w : h) + 'px';
+    pad.style.transform = rotated ? 'rotate(90deg) translateY(-100%)' : '';
+  }
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 200); });
+  // 화면 좌표 → 조작 화면 안의 좌표 (돌려 그렸으면 같이 돌림)
+  function local(e) { return rotated ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
+  if (store.get('bump_swap') === '1') $('pad').classList.add('swap');
+  $('swapBtn').onclick = function () { var on = $('pad').classList.toggle('swap'); store.set('bump_swap', on ? '1' : '0'); };
+
+  // ---------- 스틱 ----------
+  // 엄지를 댄 자리가 중심. 미는 방향이 큰 화면에서 차가 가는 방향 (위로 밀면 화면 위쪽).
+  var RADIUS = 60, stickId = null, origin = null, sx = 0, sz = 0, sentX = 0, sentZ = 0, sentAt = 0, kx = 0, kz = 0;
+  var zl = $('zl'), zr = $('zr'), base = $('base'), knob = $('knob');
+  function setStick(x, z) {
+    sx = x; sz = z;
+    knob.style.transform = 'translate(' + (x * 43) + 'px,' + (z * 43) + 'px)';
+    sendStick(false);
+  }
+  function sendStick(force) {
+    var now = performance.now();
+    if (!force && now - sentAt < 33 && (sx !== 0 || sz !== 0)) return; // 1초에 30번까지 (놓을 때는 바로)
+    var x = Math.round(sx * 100) / 100, z = Math.round(sz * 100) / 100;
+    if (!force && x === sentX && z === sentZ) return;
+    sentX = x; sentZ = z; sentAt = now; send({ t: 'in', x: x, z: z });
+  }
+  setInterval(function () { if (me) sendStick(false); }, 40); // (움직임이 멈춘 뒤 마지막 값이 빠지지 않게)
+  zl.addEventListener('pointerdown', function (e) {
+    if (stickId !== null) return;
+    e.preventDefault(); stickId = e.pointerId; try { zl.setPointerCapture(e.pointerId); } catch (err) { /* 일부 브라우저 */ }
+    origin = local(e);
+    var r = zl.getBoundingClientRect(), o = rotated ? { x: r.top, y: window.innerWidth - r.right } : { x: r.left, y: r.top };
+    base.style.left = (origin.x - o.x) + 'px'; base.style.top = (origin.y - o.y) + 'px'; // 스틱 그림을 엄지 자리로
+    setStick(0, 0);
+  });
+  zl.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== stickId) return;
+    var p = local(e), dx = (p.x - origin.x) / RADIUS, dy = (p.y - origin.y) / RADIUS, m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    setStick(dx, dy);
+  });
+  function endStick(e) { if (e.pointerId !== stickId) return; stickId = null; setStick(0, 0); sendStick(true); base.style.left = ''; base.style.top = ''; }
+  zl.addEventListener('pointerup', endStick); zl.addEventListener('pointercancel', endStick);
+
+  // ---------- 돌진 ----------
+  var cdEnd = 0, dashEl = $('dash'), fill = $('fill');
+  function dash() { send({ t: 'dash' }); dashEl.classList.add('hit'); setTimeout(function () { dashEl.classList.remove('hit'); }, 90); }
+  zr.addEventListener('pointerdown', function (e) { e.preventDefault(); dash(); });
+  (function loop() { // 다시 쓸 수 있을 때까지 버튼이 차오름
+    var left = cdEnd - performance.now(), cool = left > 0;
+    fill.style.height = cool ? (100 - left / (DASH_CD * 10)) + '%' : '100%';
+    dashEl.classList.toggle('cool', cool);
+    $('dashSub').textContent = cool ? (left / 1000).toFixed(1) + '초' : '어디든 누르면 돼요';
+    requestAnimationFrame(loop);
+  })();
+  document.addEventListener('touchmove', function (e) { if (me) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // ---------- 키보드 (컴퓨터에서 해 볼 때): 방향키 / WASD + 스페이스 ----------
+  var keys = {};
+  function keyStick() {
+    var x = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), z = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0), m = Math.hypot(x, z);
+    if (m > 1) { x /= m; z /= m; }
+    if (x !== kx || z !== kz) { kx = x; kz = z; setStick(x, z); sendStick(true); }
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!me || e.target === $('name')) return;
+    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) dash(); return; }
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = true; keyStick();
+  });
+  window.addEventListener('keyup', function (e) { var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false; if (me) keyStick(); });
+
+  connect();
+})();
+</script>
+</body>
+</html>
