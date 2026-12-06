@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUMP PARTY</title>
+<style>
+  :root { --ink: #fff; --dim: rgba(255,255,255,.7); --panel: rgba(18,22,38,.78); --gold: #ffd23a; --red: #ff3d5a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7ec4f2; color: var(--ink); font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { background: var(--panel); border-radius: 18px; backdrop-filter: blur(6px); }
+  #lobby { position: fixed; left: 16px; top: 56px; width: 300px; padding: 16px 18px; display: none; }
+  #lobby.on { display: block; }
+  #lobby h1 { margin: 0 0 2px; font-size: 30px; letter-spacing: 1px; }
+  #lobby h1 span { color: var(--gold); }
+  #lobby .sub { margin: 0 0 12px; color: var(--dim); font-size: 14px; }
+  #qr { display: block; width: 132px; height: 132px; padding: 8px; background: #fff; border-radius: 12px; margin: 0 auto 6px; }
+  #url { text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 12px; word-break: break-all; }
+  #plist { list-style: none; margin: 0 0 12px; padding: 0; font-size: 15px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  #plist li { display: flex; align-items: center; gap: 7px; padding: 3px 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+  #plist i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  #plist em { font-style: normal; color: var(--dim); font-size: 12px; margin-left: auto; }
+  #plist .off { opacity: .45; }
+  #plist .empty { color: var(--dim); font-size: 14px; grid-column: 1 / 3; }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; }
+  .row b { margin-left: auto; min-width: 22px; text-align: center; font-size: 18px; }
+  button { font: inherit; color: #fff; border: 0; border-radius: 12px; cursor: pointer; }
+  .step { width: 36px; height: 36px; background: rgba(255,255,255,.16); font-size: 20px; font-weight: 800; }
+  #start { width: 100%; padding: 14px; font-size: 20px; font-weight: 800; background: #2f8bff; }
+  #start:disabled { background: rgba(255,255,255,.14); color: var(--dim); cursor: default; }
+  #hint { margin: 10px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
+  #last { position: fixed; right: 16px; top: 16px; width: 250px; padding: 14px 16px; display: none; font-size: 15px; }
+  #last.on { display: block; }
+  #last h2 { margin: 0 0 8px; font-size: 16px; color: var(--gold); }
+  #last div { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+  #last div span { margin-left: auto; color: var(--dim); font-size: 13px; }
+  #last i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  #top { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 10px 22px; font-size: 22px; font-weight: 800; display: none; white-space: nowrap; text-align: center; }
+  #top.on { display: block; }
+  #top small { display: block; font-size: 15px; font-weight: 600; color: var(--dim); margin-top: 2px; }
+  #top.warn small { color: var(--red); }
+  #big { position: fixed; left: 0; right: 0; top: 15%; text-align: center; font-size: 110px; font-weight: 900; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #big.on { opacity: 1; }
+  #big small { display: block; font-size: 30px; margin-top: 6px; }
+  #feed { position: fixed; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
+  #feed div { padding: 7px 14px; font-size: 17px; font-weight: 700; background: var(--panel); border-radius: 999px; animation: in .2s; }
+  #feed b { font-weight: 800; }
+  #stop { position: fixed; left: 16px; bottom: 16px; padding: 8px 14px; font-size: 13px; background: rgba(18,22,38,.6); color: var(--dim); display: none; }
+  #stop.on { display: block; }
+  @keyframes in { from { transform: translateX(30px); opacity: 0; } }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div class="panel" id="lobby">
+  <h1>BUMP <span>PARTY</span></h1>
+  <p class="sub">원판 밖으로 서로 밀어내기 · 최대 8명</p>
+  <img id="qr" alt="QR" src="/qr.svg">
+  <div id="url"></div>
+  <ul id="plist"></ul>
+  <div class="row">봇 <button class="step" id="botm">−</button><b id="botn">0</b><button class="step" id="botp">+</button></div>
+  <button id="start" disabled>시작</button>
+  <p id="hint">폰으로 QR을 찍고 들어오세요. 기다리는 동안 원판 위에서 자유롭게 몰아 볼 수 있어요.<br>이 컴퓨터로 해 보려면 새 탭에서 위 주소를 열고 <b>방향키 + 스페이스</b>.</p>
+</div>
+<div class="panel" id="last"></div>
+<div class="panel" id="top"></div>
+<div id="big"></div>
+<div id="feed"></div>
+<button id="stop">대기실로</button>
+
+<script src="/hub.js"></script>
+<script type="module">
+import * as THREE from '/vendor/three.module.min.js';
+
+const $ = (id) => document.getElementById(id);
+const RINGS_DEFAULT = [18, 15, 12, 9.5, 7.5, 6, 4.5];
+let RINGS = RINGS_DEFAULT;
+let state = null, F = null;            // state: 참가자 · 단계, F: 가장 최근 판 모습
+const people = new Map();              // id → { name, color, bot }
+
+// ---------- 소리 (파일 없이 웹 오디오로 만듦. 브라우저 규칙 때문에 화면을 한 번 눌러야 켜짐) ----------
+const sfx = (() => {
+  let ac = null, master = null, noiseBuf = null;
+  function on() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ac = new AC(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function tone(freq, dur, type, vol, at, slide) {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (at || 0);
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, vol, type, freq, at) {
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + (at || 0);
+    s.buffer = noiseBuf; f.type = type || 'lowpass'; f.frequency.value = freq || 800;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.02);
+  }
+  let lastHit = 0;
+  return {
+    on,
+    hit(pow, dash) { // 세게 부딪힐수록 크고 낮게
+      if (!ac || pow < 2.5) return; const now = performance.now(); if (now - lastHit < 50) return; lastHit = now;
+      const k = Math.min(1, pow / 16);
+      tone(dash ? 95 : 150 - 50 * k, 0.16 + 0.2 * k, 'triangle', 0.25 + 0.5 * k, 0, 45);
+      noise(0.07 + 0.1 * k, 0.2 + 0.5 * k, 'lowpass', 700 + 1500 * k);
+      if (dash) tone(520, 0.12, 'square', 0.12, 0, 240);
+    },
+    dash() { if (!ac) return; noise(0.22, 0.22, 'bandpass', 1500); tone(260, 0.2, 'sawtooth', 0.07, 0, 620); },
+    beep(hi) { if (!ac) return; tone(hi ? 1040 : 660, hi ? 0.5 : 0.14, 'square', 0.12); },
+    warn() { if (!ac) return; for (let i = 0; i < 6; i++) tone(880, 0.09, 'square', 0.1, i * 0.5 * (1 - i * 0.07)); },
+    drop() { if (!ac) return; noise(1.1, 0.7, 'lowpass', 220); tone(70, 0.9, 'sine', 0.5, 0, 30); },
+    fall() { if (!ac) return; tone(900, 0.7, 'sine', 0.2, 0, 140); },
+    win() { if (!ac) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'triangle', 0.25, i * 0.13)); },
+  };
+})();
+addEventListener('pointerdown', sfx.on); addEventListener('keydown', sfx.on);
+
+// ---------- 그림 ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#7ec4f2');
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 600);
+scene.add(new THREE.HemisphereLight('#ffffff', '#8fb3d9', 1.5));
+const sun = new THREE.DirectionalLight('#fff4de', 1.9);
+sun.position.set(-14, 34, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; // (바닥에 줄무늬 그림자가 생기지 않게)
+scene.add(sun);
+
+// 구름 바다 (원판은 하늘에 떠 있음)
+{
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ color: '#a9d8f7' }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -70; scene.add(sea);
+  const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' }), geo = new THREE.SphereGeometry(1, 16, 12);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * Math.PI * 2, r = 20 + rnd() * 150, c = new THREE.Mesh(geo, mat);
+    c.position.set(Math.sin(a) * r, -52 - rnd() * 14, Math.cos(a) * r - 40);
+    c.scale.set(6 + rnd() * 9, 2 + rnd() * 2, 5 + rnd() * 7); scene.add(c);
+  }
+}
+
+// 원판: 고리 7겹 (바깥부터 0번). 고리마다 윗면 + 바깥 벽
+const RED = new THREE.Color('#ff3d4d');
+let bands = [];
+function buildBands() {
+  for (const b of bands) scene.remove(b.g);
+  bands = RINGS.map((outer, k) => {
+    const inner = k < RINGS.length - 1 ? RINGS[k + 1] : 0;
+    const base = new THREE.Color(k % 2 ? '#f6ecd4' : '#e9d9b4');
+    const mat = new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.9, transparent: true });
+    const wall = new THREE.MeshStandardMaterial({ color: '#b08c5e', roughness: 1, transparent: true });
+    const g = new THREE.Group();
+    const face = new THREE.Mesh(inner > 0 ? new THREE.RingGeometry(inner, outer, 96) : new THREE.CircleGeometry(outer, 96), mat);
+    face.rotation.x = -Math.PI / 2; face.receiveShadow = true; g.add(face);
+    const side = new THREE.Mesh(new THREE.CylinderGeometry(outer, outer * 0.97, 1.6, 96, 1, true), wall);
+    side.position.y = -0.8; g.add(side);
+    scene.add(g);
+    return { g, mat, wall, base, fallT: -1 };
+  });
+  // 가운데 표시
+  const dot = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 48), new THREE.MeshBasicMaterial({ color: '#c9a877' }));
+  dot.rotation.x = -Math.PI / 2; dot.position.y = 0.01; bands[bands.length - 1].g.add(dot);
+}
+buildBands();
+let shownRing = -1;
+function resetBands(ring) { bands.forEach((b, k) => { b.fallT = -1; b.g.visible = k >= ring; b.g.position.set(0, 0, 0); b.g.rotation.set(0, 0, 0); b.g.scale.set(1, 1, 1); b.mat.opacity = 1; b.wall.opacity = 1; b.mat.color.copy(b.base); }); shownRing = ring; }
+
+// 차: 둥근 범퍼카. 하얀 앞코가 가는 방향
+const cars = new Map(); // id → { g, body, ring, label, x, z, yaw }
+function nameSprite(name, color) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 80;
+  const x = c.getContext('2d');
+  x.font = '800 44px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const w = Math.min(300, x.measureText(name).width + 44);
+  x.fillStyle = 'rgba(16,20,34,.72)'; x.beginPath(); x.roundRect(160 - w / 2, 8, w, 64, 32); x.fill();
+  x.lineWidth = 5; x.strokeStyle = color; x.stroke();
+  x.fillStyle = '#fff'; x.fillText(name, 160, 42, 270);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  s.scale.set(4.4, 1.1, 1); s.position.y = 3; s.renderOrder = 10;
+  return s;
+}
+function makeCar(id) {
+  const p = people.get(id) || { name: '?', color: '#888888' };
+  const g = new THREE.Group(), col = new THREE.Color(p.color);
+  const add = (geo, mat, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, z || 0); m.castShadow = true; g.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.97, 1.0, 0.36, 36), new THREE.MeshStandardMaterial({ color: '#23262f', roughness: 0.7 }), 0.26);   // 고무 범퍼
+  const body = add(new THREE.CylinderGeometry(0.66, 0.86, 0.5, 36), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }), 0.66);
+  add(new THREE.BoxGeometry(0.56, 0.2, 0.34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.35 }), 0.62, 0.78); // 앞코
+  add(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshStandardMaterial({ color: '#ffe2c4', roughness: 0.8 }), 1.12, -0.05);          // 운전자
+  add(new THREE.BoxGeometry(0.7, 0.5, 0.16), new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.7) }), 1.0, -0.5);      // 등받이
+  add(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#cfd4de' }), 1.6, -0.62);                  // 장대
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.3, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); // 돌진을 쓸 수 있으면 밝게
+  const label = nameSprite(p.name, p.color); g.add(label);
+  scene.add(g);
+  return { g, body, ring, label, x: null, z: 0, yaw: 0, name: p.name, color: p.color, spin: 0 };
+}
+function dropCar(id) { const c = cars.get(id); if (!c) return; scene.remove(c.g); c.label.material.map.dispose(); cars.delete(id); }
+
+// 부딪힘 표시: 퍼지는 고리
+const bursts = [];
+const burstGeo = new THREE.RingGeometry(0.7, 1, 28);
+function burst(x, z, pow, dash) {
+  const m = new THREE.Mesh(burstGeo, new THREE.MeshBasicMaterial({ color: dash ? '#ffd23a' : '#ffffff', transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.7, z); scene.add(m);
+  bursts.push({ m, t: 0, s: 0.6 + Math.min(2.2, pow / 6) });
+}
+
+// ---------- 화면 글자 ----------
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+const tag = (id) => { const p = people.get(id); return p ? `<b style="color:${p.color}">${esc(p.name)}</b>` : '<b>?</b>'; };
+function paintState() {
+  const s = state; if (!s) return;
+  const lobby = s.mode === 'lobby';
+  $('lobby').classList.toggle('on', lobby);
+  $('stop').classList.toggle('on', !lobby);
+  $('url').textContent = s.url.replace(/^http:\/\//, '').replace(/\/$/, '');
+  const ul = $('plist');
+  ul.innerHTML = s.players.length ? s.players.map((p) => `<li class="${p.up ? '' : 'off'}"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.bot ? '봇' : p.up ? '' : '끊김'}</em></li>`).join('') : '<li class="empty">아직 아무도 없어요</li>';
+  $('botn').textContent = s.bots;
+  $('start').disabled = s.players.length < 2;
+  $('start').textContent = s.players.length < 2 ? '2명부터 시작할 수 있어요' : `시작 (${s.players.length}명)`;
+  const L = $('last');
+  if (lobby && s.last) {
+    L.classList.add('on');
+    L.innerHTML = `<h2>지난 판: ${s.last.winner ? esc(s.last.winner) + ' 승리' : '승자 없음'}</h2>` + s.last.rows.map((r) => `<div><i style="background:${r.color}"></i>${r.place}등 ${esc(r.name)}<span>${r.kos ? '밀어냄 ' + r.kos : ''}</span></div>`).join('');
+  } else L.classList.remove('on');
+}
+let bigT = 0;
+function big(html, ms, color) { const b = $('big'); b.innerHTML = html; b.style.color = color || '#fff'; b.classList.add('on'); clearTimeout(bigT); if (ms) bigT = setTimeout(() => b.classList.remove('on'), ms); }
+function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').appendChild(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild.remove(); }
+let shake = 0, lastCount = 0;
+function onEvents(list) {
+  for (const e of list) {
+    if (e.k === 'hit') { burst(e.x, e.z, e.pow, e.dash); sfx.hit(e.pow, e.dash); if (e.pow > 4) shake = Math.max(shake, Math.min(0.9, e.pow * (e.dash ? 0.05 : 0.03))); }
+    else if (e.k === 'dash') sfx.dash();
+    else if (e.k === 'warn') sfx.warn();
+    else if (e.k === 'drop') { sfx.drop(); shake = Math.max(shake, 0.5); }
+    else if (e.k === 'fall') { sfx.fall(); feed(e.by ? `${tag(e.by)} → ${tag(e.id)} 밀어냄` : `${tag(e.id)} 혼자 떨어짐`); }
+    else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); }
+    else if (e.k === 'over') { const p = people.get(e.winner); big(p ? `${esc(p.name)} 승리!` + (e.draw ? '<small>공동 1등</small>' : '') : '승자 없음', 5500, p ? p.color : '#fff'); sfx.win(); }
+  }
+}
+function paintTop() {
+  const t = $('top');
+  if (!F || F.m !== 'play') { t.classList.remove('on'); return; }
+  let alive = 0, total = 0; for (const c of F.c) { if (c[5] & 16) continue; total++; if (c[5] & 1) alive++; }
+  t.classList.add('on'); t.classList.toggle('warn', F.w > 0 || F.fin);
+  const sub = F.fin ? '원판이 계속 줄어들어요!' : F.w > 0 ? `바깥 고리가 떨어져요! ${Math.ceil(F.w)}` : `다음 고리까지 ${Math.ceil(F.d)}초`;
+  t.innerHTML = `남은 사람 ${alive} / ${total}<small>${sub}</small>`;
+}
+
+// ---------- 서버 ----------
+let ws = null, retry = 0;
+function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+function connect() {
+  ws = new WebSocket('ws://' + location.host + '/ws');
+  ws.onopen = () => { retry = 0; send({ t: 'host' }); };
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.t === 'f') { F = m; return; }
+    if (m.t === 'state') {
+      state = m;
+      if (m.rings && m.rings.join() !== RINGS.join()) { RINGS = m.rings; buildBands(); shownRing = -1; }
+      people.clear(); for (const p of m.players) people.set(p.id, p);
+      for (const [id, c] of cars) { const p = people.get(id); if (!p || p.name !== c.name || p.color !== c.color) dropCar(id); } // (이름 · 색이 바뀌면 다시 만듦)
+      if (m.mode === 'lobby') $('big').classList.remove('on');
+      paintState(); return;
+    }
+    if (m.t === 'ev') onEvents(m.e);
+  };
+  ws.onclose = () => { retry = Math.min(retry + 1, 6); setTimeout(connect, 500 * retry); };
+  ws.onerror = () => { try { ws.close(); } catch { /* 무시 */ } };
+}
+connect();
+$('botm').onclick = () => state && send({ t: 'bots', n: Math.max(0, state.bots - 1) });
+$('botp').onclick = () => state && send({ t: 'bots', n: Math.min(state.max - 1, state.bots + 1) });
+$('start').onclick = () => send({ t: 'start' });
+$('stop').onclick = () => send({ t: 'stop' });
+addEventListener('keydown', (e) => { if (e.key === 'Enter' && state && state.mode === 'lobby') send({ t: 'start' }); });
+
+// ---------- 매 장면 ----------
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let camR = 12, camX = 0, lastT = performance.now();
+const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (F) {
+    // 원판
+    if (shownRing < 0 || F.ring < shownRing) resetBands(F.ring);
+    while (shownRing < F.ring) { bands[shownRing].fallT = 0; shownRing++; }
+    bands.forEach((b, k) => {
+      if (b.fallT >= 0) { // 떨어지는 고리
+        b.fallT += dt; b.g.position.y = -14 * b.fallT * b.fallT; b.g.rotation.x = 0.05 * b.fallT; b.g.rotation.z = 0.035 * b.fallT;
+        const o = Math.max(0, 1 - b.fallT / 2.2); b.mat.opacity = o; b.wall.opacity = o;
+        if (b.fallT > 2.2) { b.fallT = -1; b.g.visible = false; }
+        return;
+      }
+      if (k < F.ring) return;
+      const last = k === bands.length - 1;
+      let blink = 0;
+      if (F.m === 'play' && k === F.ring && F.w > 0) blink = 0.65 + 0.35 * Math.sin(now / 1000 * (6 + (3 - F.w) * 6)); // 떨어질수록 빨리 깜빡임 (꺼지는 순간에도 붉은 기가 남게)
+      if (F.m === 'play' && F.fin && last) blink = 0.35 + 0.25 * Math.sin(now / 1000 * 10);
+      b.mat.color.lerpColors(b.base, RED, blink * 0.8);
+      const s = last && F.R < RINGS[k] ? Math.max(0.001, F.R / RINGS[k]) : 1; b.g.scale.set(s, 1, s); // 마지막 단계에서는 가운데 판이 계속 줄어듦
+    });
+    // 차
+    const seen = new Set();
+    for (const a of F.c) {
+      const [id, x, z, yaw, y, fl, cd] = a; seen.add(id);
+      let c = cars.get(id); if (!c) { c = makeCar(id); cars.set(id, c); }
+      const show = (fl & 3) !== 0 && y > -55;
+      c.g.visible = show; if (!show) { c.x = null; continue; }
+      if (c.x === null || Math.hypot(x - c.x, z - c.z) > 4) { c.x = x; c.z = z; c.yaw = yaw; } // 처음 · 순간이동은 바로
+      else { const k = 1 - Math.exp(-30 * dt); c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.yaw += wrap(yaw - c.yaw) * k; }
+      c.g.position.set(c.x, y, c.z);
+      if (fl & 2) { c.spin += dt * 7; c.g.rotation.set(c.spin, c.yaw, c.spin * 0.6); } // 떨어지며 빙글
+      else { c.spin = 0; c.g.rotation.set(0, c.yaw, fl & 8 ? Math.sin(now / 28) * 0.16 : 0); } // 휘청이면 흔들림
+      const st = fl & 4 ? 1.22 : 1; c.g.scale.z += (st - c.g.scale.z) * 0.4; // 돌진 중에는 길쭉하게
+      c.ring.material.opacity = cd > 0 ? 0.12 : 0.9;
+      c.ring.visible = !(fl & 2);
+    }
+    for (const id of [...cars.keys()]) if (!seen.has(id)) dropCar(id);
+    // 카운트다운
+    if (F.m === 'count') { const n = Math.ceil(-F.T); if (n !== lastCount && n > 0) { lastCount = n; big(String(n), 900); sfx.beep(false); } } else lastCount = 0;
+    paintTop();
+    camR += (Math.max(6, F.R) - camR) * (1 - Math.exp(-1.2 * dt));
+  }
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i]; b.t += dt; const k = b.t / 0.3;
+    if (k >= 1) { scene.remove(b.m); b.m.material.dispose(); bursts.splice(i, 1); continue; }
+    b.m.scale.setScalar(b.s * (0.6 + 1.6 * k)); b.m.material.opacity = 1 - k;
+  }
+  // 카메라: 비스듬히 내려다보는 고정 시점 (돌지 않음). 원판이 작아지면 다가감. 화면이 좁으면 더 물러남
+  const fit = Math.max(1, 1.45 / camera.aspect);
+  shake *= Math.exp(-9 * dt);
+  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  camX += ((state && state.mode === 'lobby' ? -camR * 0.42 : 0) - camX) * (1 - Math.exp(-3 * dt)); // 대기실에서는 왼쪽 안내판에 가리지 않게 원판을 오른쪽으로
+  camera.position.set(camX + sx, (camR * 1.7 + 8) * fit + sy, (camR * 1.36 + 7) * fit);
+  camera.lookAt(camX + sx, sy, camR * 0.08);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

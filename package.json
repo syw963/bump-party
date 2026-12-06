@@ -1,0 +1,15 @@
+{
+  "name": "bump-party",
+  "version": "0.1.0",
+  "description": "줄어드는 원판 위에서 범퍼카로 서로 밀어내는 파티 게임 (컴퓨터 큰 화면 + 폰 조작기, 최대 8명)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "botsim": "node tools/botsim.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.23.0"
+  }
+}
