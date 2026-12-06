@@ -5,9 +5,8 @@
 //  - 주의: 공개 저장소의 정적 페이지라, 소스를 직접 받아 가는 사람까지 막지는 못해요. "접속 조건" 정도의 잠금이에요.
 (function () {
   'use strict';
-  var SALT = 'kart-party:';      // 카트 파티와 같은 방식으로 암호화 → 같은 비밀번호를 쓸 수 있어요 (gate-config.js의 hash가 같으면 같은 비밀번호)
+  var SALT = 'bump-party:';
   var KEY = 'bump-gate-pw';
-  var KART_KEY = 'kart-gate-pw';  // 같은 웹 주소(아이디.github.io)의 카트 연습에서 이미 넣은 비밀번호가 맞으면 다시 묻지 않음
 
   // ---------- SHA-256 (http 주소에서도 되도록 직접 계산) ----------
   var K = [
@@ -66,8 +65,7 @@
   function hashOf(pw) { return sha256(utf8(SALT + clean(pw))); }
   function config() { return window.BUMP_GATE || null; }
   function ok(pw) { var c = config(); return !!(c && c.hash && hashOf(pw) === String(c.hash).toLowerCase()); }
-  function read(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-  function saved() { var a = read(KEY), b; if (a && ok(a)) return a; b = read(KART_KEY); return b && ok(b) ? b : a; } // 범퍼 쪽에 저장한 것, 아니면 카트 쪽
+  function saved() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function save(pw) { try { localStorage.setItem(KEY, clean(pw)); return true; } catch (e) { return false; } }
   function forget() { try { localStorage.removeItem(KEY); } catch (e) { /* 저장을 못 쓰는 브라우저 */ } }
 
