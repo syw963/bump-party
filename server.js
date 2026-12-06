@@ -16,8 +16,36 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 let port = Number(process.env.PORT) || 3004;
 const MAX_PLAYERS = 8;
 const TICK_MS = 1000 / 60;
-const OVER_S = 6;           // 승자를 보여 주는 시간. 그 뒤 대기실로
+const OVER_MS = 3500;       // 라운드 승자를 보여 주는 시간
+const BOARD_MS = 5500;      // 라운드 사이 점수판
+const FINAL_MS = 14000;     // 최종 결과. 그 뒤 대기실로
+const SLOW_MS = 1000, SLOW_K = 0.3; // 마지막 밀어내기는 이만큼 느린 화면으로
 const GONE_MS = 30000;      // 끊긴 폰을 이만큼 기다렸다가 뺌
+// 점수: 나보다 먼저 떨어진 사람 수 + 라운드 1등 3점 + 밀어낸 사람 한 명에 2점
+const PTS_WIN = 3, PTS_KO = 2;
+const LEVELS = ['easy', 'normal', 'hard'], ROUNDS = [3, 5, 7];
+
+// ---------- 기록 (허브 계정별) ----------
+// 허브로 들어온 사람만 계정 아이디로 쌓임 (손님 · 봇은 안 쌓임). 사람이 둘 이상인 경기를 끝까지 했을 때만 셈.
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const REC_FILE = path.join(DATA_DIR, 'records.json');
+let records = {};
+try { const v = JSON.parse(fs.readFileSync(REC_FILE, 'utf8')); if (v && typeof v === 'object') records = v; } catch { /* 처음 */ }
+let recTimer = null;
+function saveRecords() {
+  clearTimeout(recTimer);
+  recTimer = setTimeout(() => {
+    try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(REC_FILE + '.tmp', JSON.stringify(records, null, 1)); fs.renameSync(REC_FILE + '.tmp', REC_FILE); }
+    catch (e) { console.log('  기록 저장 실패: ' + e.message); }
+  }, 300);
+}
+const okAcct = (id) => typeof id === 'string' && id && id !== '__proto__' && id !== 'constructor';
+function rec(acct) { // games 경기 수 · wins 우승 · kos 밀어낸 사람 · rw 라운드 1등 · best 한 경기 최고 점수
+  if (!okAcct(acct)) return null;
+  if (!Object.prototype.hasOwnProperty.call(records, acct)) records[acct] = { games: 0, wins: 0, kos: 0, rw: 0, best: 0 };
+  return records[acct];
+}
+const recOut = (acct) => { const r = okAcct(acct) && Object.prototype.hasOwnProperty.call(records, acct) ? records[acct] : null; return r ? { games: r.games, wins: r.wins, kos: r.kos } : null; };
 
 const COLORS = ['#2f8bff', '#ff3d5a', '#3ddc5b', '#ffc21a', '#b05cff', '#ff8a1a', '#1fd6c8', '#ff5cc8'];
 
@@ -55,10 +83,12 @@ function isLocal(addr) {
 // 사람도 봇도 참가자 목록에 똑같이 들어가요 (봇은 연결만 없음). 참가자 id = 판 위의 차 id.
 const players = new Map(); // key(폰이 만든 비밀 값) → { key, id, name, color, ws, up, acct, bot, lostAt }
 const world = S.createWorld();
-const settings = { bots: 0 };
+const settings = { bots: 0, level: 'normal', rounds: 5 };
 const hosts = new Set();
 let nextId = 1, botSeq = 0;
-let lastResult = null;      // 직전 라운드 결과 (대기실에서 보여 줌)
+let lastResult = null;      // 직전 경기 결과 (대기실에서 보여 줌)
+let match = null;           // 진행 중인 경기: { round, rounds, phase: 'play' | 'board' | 'final', until, score: Map(id → 점수) }
+let slowUntil = 0;
 const byId = (id) => { for (const p of players.values()) if (p.id === id) return p; return null; };
 const cleanName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
 const validKey = (k) => typeof k === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(k);
@@ -76,7 +106,7 @@ function syncBots() {
     const id = nextId++; botSeq++;
     const b = { key: 'bot:' + id, id, name: '봇 ' + botSeq, color: freeColor(), ws: null, up: true, acct: null, bot: true, lostAt: 0 };
     players.set(b.key, b); bots.push(b);
-    S.addCar(world, id, { bot: 'normal' });
+    S.addCar(world, id, { bot: settings.level });
   }
   if (!bots.length) botSeq = 0;
 }
@@ -90,25 +120,75 @@ function dropPlayer(p) {
 let lastReal = Date.now(), acc = 0;
 function tick() {
   const now = Date.now();
-  acc += Math.min(0.1, (now - lastReal) / 1000); lastReal = now;
+  acc += Math.min(0.1, (now - lastReal) / 1000) * (now < slowUntil ? SLOW_K : 1); lastReal = now;
   while (acc >= S.P.H) { acc -= S.P.H; S.step(world); }
   if (world.ev.length) { events(world.ev); world.ev.length = 0; }
-  if (world.mode === 'over' && world.overT >= OVER_S) backToLobby();
+  if (match && world.mode === 'over' && now >= match.until) { // 승자 표시 → 점수판 → 다음 라운드 … → 최종 결과 → 대기실
+    if (match.phase === 'play') {
+      prune();
+      const last = match.round >= match.rounds || world.cars.length < 2;
+      match.phase = last ? 'final' : 'board'; match.until = now + (last ? FINAL_MS : BOARD_MS);
+      if (last) finishMatch();
+      pushAll();
+    } else if (match.phase === 'board') {
+      match.round++; match.phase = 'play'; match.until = Infinity;
+      S.startRound(world);
+      console.log(`  ${match.round}라운드 시작: ${world.cars.length}명 (원판 ${world.R}m)`);
+      pushAll();
+    } else backToLobby();
+  }
   hostFrame();
   for (const p of players.values()) if (p.ws) phoneState(p);
 }
 setInterval(tick, TICK_MS);
 
+// 오래 끊겨 있는 사람은 라운드 사이에 뺌
+function prune() { for (const p of [...players.values()]) if (!p.bot && !p.up && Date.now() - p.lostAt > GONE_MS) { players.delete(p.key); S.removeCar(world, p.id); console.log(`  - ${p.name} (연결 끊김)`); } }
 function backToLobby() {
-  for (const p of [...players.values()]) if (!p.bot && !p.up && Date.now() - p.lostAt > GONE_MS) { players.delete(p.key); S.removeCar(world, p.id); }
+  match = null; slowUntil = 0;
+  prune();
   S.toLobby(world); syncBots(); pushAll();
 }
-function startRound() {
+function startMatch() {
   if (world.mode !== 'lobby' || world.cars.length < 2) return;
   lastResult = null;
+  match = { round: 1, rounds: settings.rounds, phase: 'play', until: Infinity, score: new Map(), humans: humans() };
   S.startRound(world);
-  console.log(`  라운드 시작: ${world.cars.length}명 (원판 ${world.R}m)`);
+  console.log(`  경기 시작: ${world.cars.length}명, ${match.rounds}라운드 (원판 ${world.R}m)`);
   pushAll();
+}
+// 라운드가 끝나면 점수를 더함
+function scoreRound() {
+  for (const s of match.score.values()) { s.gain = 0; s.place = 0; }
+  for (const c of world.cars) {
+    if (!(c.place > 0)) continue; // (도중에 들어와 기다린 사람)
+    const p = byId(c.id); if (!p) continue;
+    let s = match.score.get(c.id);
+    if (!s) { s = { id: c.id, name: p.name, color: p.color, bot: !!p.bot, acct: p.acct, pts: 0, kos: 0, wins: 0, gain: 0, place: 0 }; match.score.set(c.id, s); }
+    s.name = p.name; s.acct = p.acct;
+    s.gain = (world.n0 - c.place) + (c.place === 1 ? PTS_WIN : 0) + PTS_KO * c.kos;
+    s.pts += s.gain; s.kos += c.kos; s.place = c.place; if (c.place === 1) s.wins++;
+  }
+}
+// 점수표: 점수 → 밀어낸 사람 → 라운드 1등 순. 점수가 같으면 같은 등수
+function table() {
+  if (!match) return [];
+  const rows = [...match.score.values()].sort((a, b) => b.pts - a.pts || b.kos - a.kos || b.wins - a.wins);
+  rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].pts === r.pts ? rows[i - 1].rank : i + 1; });
+  return rows.map((r) => ({ id: r.id, name: r.name, color: r.color, bot: r.bot, pts: r.pts, gain: r.gain, place: r.place, kos: r.kos, wins: r.wins, rank: r.rank }));
+}
+function finishMatch() {
+  const rows = table(), top = rows.filter((r) => r.rank === 1);
+  lastResult = { winner: top.map((r) => r.name).join(', ') || null, color: top[0] ? top[0].color : null, rounds: match.round, rows };
+  console.log(`  경기 끝: ${lastResult.winner || '?'} 우승`);
+  if (match.humans >= 2 && match.round >= match.rounds) { // 사람이 둘 이상이고 끝까지 한 경기만 기록
+    for (const s of match.score.values()) {
+      const r = s.bot ? null : rec(s.acct); if (!r) continue;
+      r.games++; r.kos += s.kos; r.rw += s.wins; r.best = Math.max(r.best, s.pts);
+      if (top.some((t) => t.id === s.id)) r.wins++;
+    }
+    saveRecords();
+  }
 }
 // 판에서 일어난 일을 큰 화면(연출 · 소리)과 해당 폰(번쩍임)에 알림
 function events(list) {
@@ -120,8 +200,9 @@ function events(list) {
     else if (e.k === 'fall') { const p = byId(e.id); if (p && p.ws) send(p.ws, { t: 'fx', k: 'fall' }); }
     else if (e.k === 'over') {
       const w = byId(e.winner);
-      lastResult = { winner: w ? w.name : null, color: w ? w.color : null, draw: e.draw, rows: world.cars.filter((c) => c.place > 0).sort((a, b) => a.place - b.place).map((c) => { const p = byId(c.id), by = byId(c.by); return { id: c.id, name: p ? p.name : '?', color: p ? p.color : '#888', place: c.place, kos: c.kos, by: by ? by.name : null }; }) };
-      console.log(`  라운드 끝: ${w ? w.name : '?'} 승 (${Math.round(world.t)}초)`);
+      console.log(`  ${match ? match.round + '라운드' : '라운드'} 끝: ${w ? w.name : '?'} 승 (${Math.round(world.t)}초)`);
+      slowUntil = Date.now() + SLOW_MS;
+      if (match) { scoreRound(); match.until = Date.now() + SLOW_MS + OVER_MS; e.gain = (match.score.get(e.winner) || {}).gain || 0; }
       pushAll();
     } else if (e.k === 'go') pushAll();
   }
@@ -138,7 +219,8 @@ function hostFrame() { // 매 틱 (큰 화면은 같은 컴퓨터라 부담 없�
   for (const ws of hosts) send(ws, s);
 }
 function hostState() {
-  return { t: 'state', mode: world.mode, bots: settings.bots, max: MAX_PLAYERS, url: joinUrl(), rings: S.RINGS, last: lastResult,
+  return { t: 'state', mode: world.mode, bots: settings.bots, level: settings.level, rounds: settings.rounds, max: MAX_PLAYERS, url: joinUrl(), rings: S.RINGS, last: lastResult,
+    match: match ? { round: match.round, rounds: match.rounds, phase: match.phase, table: table() } : null,
     players: [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, bot: !!p.bot, up: !!p.up, acct: p.acct })) };
 }
 let pushTimer = null;
@@ -152,17 +234,23 @@ function phoneState(p) {
   let alive = 0; for (const o of world.cars) if (o.alive) alive++;
   const by = byId(c.by), win = byId(world.winner);
   const danger = world.mode === 'play' && c.alive && Math.hypot(c.x, c.z) > S.safeR(world) - 0.3;
+  const sc = match ? match.score.get(p.id) : null;
+  let rank = 0; if (sc && world.mode === 'over') { rank = 1; for (const o of match.score.values()) if (o.pts > sc.pts) rank++; }
   const m = { t: 'me', mode: world.mode, alive: c.alive || (world.mode === 'lobby'), wait: c.wait, n: alive, total: world.mode === 'lobby' ? world.cars.length : world.n0,
-    place: c.place, by: by ? by.name : null, kos: c.kos, danger, winner: world.mode === 'over' && win ? win.name : null, won: world.mode === 'over' && c.place === 1 };
+    place: c.place, by: by ? by.name : null, kos: c.kos, danger, winner: world.mode === 'over' && win ? win.name : null, won: world.mode === 'over' && c.place === 1,
+    round: match ? match.round : 0, rounds: match ? match.rounds : 0, phase: match ? match.phase : null, pts: sc ? sc.pts : 0, gain: sc ? sc.gain : 0, rank, allKos: sc ? sc.kos : 0,
+    rec: world.mode === 'lobby' ? recOut(p.acct) : null };
   const s = JSON.stringify(m);
   if (s !== p.lastSent) { p.lastSent = s; send(p.ws, s); }
 }
 
 // ---------- 메시지 ----------
 function onHost(ws, m) {
-  if (m.t === 'start') return startRound();
+  if (m.t === 'start') return startMatch();
   if (m.t === 'stop') { if (world.mode !== 'lobby') { lastResult = null; backToLobby(); } return; }
   if (m.t === 'bots') { if (Number.isInteger(m.n) && m.n >= 0 && m.n < MAX_PLAYERS) { settings.bots = m.n; syncBots(); pushAll(); } return; }
+  if (m.t === 'level') { if (LEVELS.includes(m.v)) { settings.level = m.v; for (const p of players.values()) if (p.bot) S.setBotLevel(S.getCar(world, p.id), m.v); pushAll(); } return; }
+  if (m.t === 'rounds') { if (ROUNDS.includes(m.v) && world.mode === 'lobby') { settings.rounds = m.v; pushAll(); } return; }
   if (m.t === 'kick') { const p = byId(m.id); if (p && !p.bot && !p.up) dropPlayer(p); }
 }
 function onPhone(ws, m) {

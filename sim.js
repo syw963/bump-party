@@ -142,8 +142,8 @@ function step(w) {
     if (c.bot && !frozen) botThink(w, c, h);
     carStep(w, c, h, frozen);
   }
-  // 차끼리 충돌
-  const L = w.cars;
+  // 차끼리 충돌. 계산 순서가 늘 같으면 여럿이 뭉쳤을 때 뒤 번호 차가 조금 유리해져서, 매번 순서를 뒤집음
+  const L = (w.flip = !w.flip) ? w.cars.slice().reverse() : w.cars;
   for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.alive) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.alive) collide(w, a, b); } }
   // 가장자리
   for (const c of L) {
@@ -257,14 +257,19 @@ function checkOver(w) {
 
 // ---------- 봇 ----------
 // 사람과 똑같은 차를 똑같은 입력(스틱 방향, 돌진)으로 몰아요. react초마다 한 번씩만 판단해서 사람처럼 늦게 반응해요.
-// 순서: ① 가장자리 · 곧 떨어질 고리면 가운데로 ② 좋은 상대 고르기 ③ 그 상대의 안쪽으로 돌아가 밀기 ④ 안전할 때만 돌진
+// 순서: ① 가장자리 · 곧 떨어질 고리면 가운데로 ② (어려움) 날아오는 돌진 피하기 ③ 좋은 상대 고르기 ④ 그 상대의 안쪽으로 돌아가 밀기 ⑤ 돌진
+// react: 판단 간격(초) · aim: 조준 오차(도) · margin: 가장자리에서 이만큼 안쪽이면 물러남 · care: 돌진 전에 '빗나가면 떨어지나'를 따져 보는 비율
+// edgeW: 가장자리에 선 상대를 얼마나 골라 노리는지 · noise: 상대 고르기가 흐트러지는 정도 · wild: 아무 때나 돌진할 확률 · dodge: 돌진을 피하는지
 const BOT_LEVELS = {
-  normal: { react: 0.25, aim: 12, margin: 2.6, look: 0.45, dashMin: 2.8, dashMax: 6.5, dashAim: 0.3, dashRoom: 8.5 },
+  easy: { react: 0.4, aim: 25, margin: 2.0, look: 0.3, dashMin: 2.5, dashMax: 7.5, dashAim: 0.55, dashRoom: 8.5, care: 0.35, edgeW: 4, noise: 3, wild: 0.05, dodge: 0 },
+  normal: { react: 0.25, aim: 12, margin: 2.6, look: 0.45, dashMin: 2.8, dashMax: 6.5, dashAim: 0.3, dashRoom: 8.5, care: 1, edgeW: 6, noise: 0, wild: 0, dodge: 0 },
+  hard: { react: 0.12, aim: 5, margin: 2.8, look: 0.5, dashMin: 2.8, dashMax: 6.8, dashAim: 0.22, dashRoom: 8.5, care: 1, edgeW: 9, noise: 0, wild: 0, dodge: 1 },
 };
 function newBot(level) {
   const L = BOT_LEVELS[level] || BOT_LEVELS.normal;
-  return { L, t: 0, target: null, aggr: 0.85 + Math.random() * 0.3, careful: 0.85 + Math.random() * 0.3 }; // 봇마다 성격이 조금 다름
+  return { L, level: BOT_LEVELS[level] ? level : 'normal', t: 0, target: null, aggr: 0.85 + Math.random() * 0.3, careful: 0.85 + Math.random() * 0.3 }; // 봇마다 성격이 조금 다름
 }
+function setBotLevel(c, level) { if (c && c.bot) c.bot = newBot(level); }
 function botThink(w, c, h) {
   const b = c.bot, L = b.L;
   b.t -= h; if (b.t > 0) return;
@@ -273,19 +278,28 @@ function botThink(w, c, h) {
   const px = c.x + c.vx * L.look, pz = c.z + c.vz * L.look, margin = L.margin * b.careful;
   // ① 살기
   if (r > 0.3 && (Math.hypot(px, pz) > Rs - margin || r > Rs - margin * 0.7)) { c.ix = -c.x / r; c.iz = -c.z / r; return; }
-  // ② 노릴 상대: 가장자리에 가깝고, 내가 그 상대보다 안쪽에 있을수록 좋음
+  // ② 피하기 (어려움): 돌진으로 나를 향해 오는 차가 있으면 옆으로 비킴 (둘 중 가운데에 가까워지는 쪽)
+  if (L.dodge) for (const e of w.cars) {
+    if (e === c || !e.alive || e.dashT <= 0) continue;
+    const dx = c.x - e.x, dz = c.z - e.z, dist = Math.hypot(dx, dz), ev = Math.hypot(e.vx, e.vz);
+    if (dist > 7 || ev < 1 || (e.vx * dx + e.vz * dz) / (ev * dist) < 0.9) continue;
+    const sxp = e.vz / ev, szp = -e.vx / ev, side = Math.hypot(c.x + sxp * 3, c.z + szp * 3) < Math.hypot(c.x - sxp * 3, c.z - szp * 3) ? 1 : -1;
+    c.ix = sxp * side; c.iz = szp * side; b.t = Math.min(b.t, 0.2);
+    return;
+  }
+  // ③ 노릴 상대: 가장자리에 가깝고, 내가 그 상대보다 안쪽에 있을수록 좋음
   let best = null, bs = -1e9, bAlign = 0, bDist = 0;
   for (const e of w.cars) {
     if (e === c || !e.alive) continue;
     const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz) || 1e-3, re = Math.hypot(e.x, e.z);
     const ox = re > 0.5 ? e.x / re : dx / dist, oz = re > 0.5 ? e.z / re : dz / dist; // 그 상대 자리에서 바깥 방향
     const align = (dx * ox + dz * oz) / dist; // 1이면 내가 밀면 곧장 바깥으로 나감
-    const s = 6 / (Math.max(0, Rs - re) + 1.5) + 2 * align - dist * 0.08 + (b.target === e.id ? 0.5 : 0);
+    const s = L.edgeW / (Math.max(0, Rs - re) + 1.5) + 2 * align - dist * 0.08 + (b.target === e.id ? 0.5 : 0) + (L.noise ? Math.random() * L.noise : 0);
     if (s > bs) { bs = s; best = e; bAlign = align; bDist = dist; }
   }
   if (!best) { if (r > 2) { c.ix = -c.x / r * 0.4; c.iz = -c.z / r * 0.4; } else { c.ix = c.iz = 0; } return; }
   b.target = best.id;
-  // ③ 밀기: 줄이 맞으면 곧장, 아니면 상대의 안쪽 자리로 돌아 들어감
+  // ④ 밀기: 줄이 맞으면 곧장, 아니면 상대의 안쪽 자리로 돌아 들어감
   const re = Math.hypot(best.x, best.z);
   let tx, tz;
   if (bAlign > 0.35 || bDist < 2.6 || re < 2) { tx = best.x + best.vx * 0.25; tz = best.z + best.vz * 0.25; }
@@ -293,15 +307,16 @@ function botThink(w, c, h) {
   const err = (Math.random() * 2 - 1) * L.aim * Math.PI / 180;
   const ang = Math.atan2(tx - c.x, tz - c.z) + err;
   c.ix = Math.sin(ang); c.iz = Math.cos(ang);
-  // ④ 돌진: 거리 · 방향이 맞고, 빗나가도 떨어지지 않을 때만
-  if (c.cd <= 0 && c.stag <= 0 && bAlign > 0.2 && bDist >= L.dashMin && bDist <= L.dashMax * b.aggr) {
+  // ⑤ 돌진: 거리 · 방향이 맞고, 빗나가도 떨어지지 않을 때만 (쉬움은 가끔 따져 보지 않고, 아무 때나 쓰기도 함)
+  if (c.cd <= 0 && c.stag <= 0) {
     const off = Math.abs(wrap(Math.atan2(best.x - c.x, best.z - c.z) - c.yaw));
-    if (off < L.dashAim) {
+    if (L.wild && Math.random() < L.wild && off < 1) c.wantDash = true;
+    else if (bAlign > 0.2 && bDist >= L.dashMin && bDist <= L.dashMax * b.aggr && off < L.dashAim) {
       const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
       const room = (d) => Math.hypot(c.x + sy * d, c.z + cy * d) < Rs - 0.4;
-      if (room(L.dashRoom) || (off < 0.15 && bDist < 5 && room(bDist + 2.5))) c.wantDash = true;
+      if (Math.random() > L.care || room(L.dashRoom) || (off < 0.15 && bDist < 5 && room(bDist + 2.5))) c.wantDash = true;
     }
   }
 }
 
-module.exports = { P, RINGS, DROP_AT, FINAL_AT, FINAL_RATE, WARN, COUNT, LOBBY_R, startRing, createWorld, addCar, removeCar, getCar, startRound, toLobby, step, safeR, BOT_LEVELS };
+module.exports = { P, RINGS, DROP_AT, FINAL_AT, FINAL_RATE, WARN, COUNT, LOBBY_R, startRing, createWorld, addCar, removeCar, getCar, startRound, toLobby, step, safeR, BOT_LEVELS, setBotLevel };

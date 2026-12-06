@@ -141,21 +141,31 @@
   // ---------- 상태 글자 ----------
   function paint() {
     if (!st) return;
-    var s = '', over = null;
-    if (st.mode === 'lobby') s = '대기실 · 자유롭게 몰아 보세요 (' + st.total + '명)';
-    else if (st.wait) { s = '경기 중'; over = ['잠깐만요', '다음 판부터 함께해요']; }
-    else if (st.mode === 'count') s = '곧 출발!';
+    var s = '', over = null, gold = false;
+    var rd = st.rounds ? st.round + '/' + st.rounds + ' 라운드 · ' : '';
+    if (st.mode === 'lobby') s = '대기실 (' + st.total + '명)' + (st.rec && st.rec.games ? ' · 내 기록 ' + st.rec.games + '경기 ' + st.rec.wins + '우승' : ' · 자유롭게 몰아 보세요');
+    else if (st.wait) { s = '경기 중'; over = ['잠깐만요', '다음 라운드부터 함께해요']; }
+    else if (st.mode === 'count') s = rd + '곧 출발!';
     else if (st.mode === 'play') {
-      s = '남은 사람 ' + st.n + ' / ' + st.total;
+      s = rd + '남은 사람 ' + st.n + '/' + st.total + ' · ' + st.pts + '점';
       if (!st.alive) over = ['탈락 · ' + st.place + '등', st.by ? st.by + '에게 밀려났어요' : '혼자 떨어졌어요'];
     } else if (st.mode === 'over') {
-      s = st.winner ? st.winner + ' 승리' : '끝';
-      over = st.won ? ['우승!', '밀어낸 사람 ' + st.kos + '명'] : [st.place + '등', (st.winner ? st.winner + ' 승리' : '') + (st.kos ? ' · 밀어낸 사람 ' + st.kos + '명' : '')];
+      var sum = '합계 ' + st.pts + '점';
+      if (st.phase === 'final') { // 마지막 라운드 뒤: 최종 순위
+        s = '경기 끝'; gold = st.rank === 1;
+        over = [gold ? '우승!' : '최종 ' + st.rank + '위', sum + (st.allKos ? ' · 밀어낸 사람 ' + st.allKos + '명' : '')];
+      } else if (st.phase === 'board') { // 라운드 사이: 지금 순위
+        s = rd + '점수판'; gold = st.rank === 1;
+        over = ['지금 ' + st.rank + '위', sum + ' · 곧 다음 라운드'];
+      } else { // 방금 끝난 라운드
+        s = rd + (st.winner ? st.winner + ' 승리' : '끝'); gold = !!st.won;
+        over = [st.won ? '1등!' : st.place + '등', (st.rounds ? '+' + st.gain + '점 · ' + sum : '') + (st.kos ? ' · 밀어낸 사람 ' + st.kos + '명' : '')];
+      }
     }
     $('status').textContent = s;
     $('danger').classList.toggle('on', !!st.danger);
     $('over').classList.toggle('on', !!over);
-    if (over) { $('overT').textContent = over[0]; $('overS').textContent = over[1]; $('overT').style.color = st.won ? 'var(--gold)' : '#fff'; }
+    if (over) { $('overT').textContent = over[0]; $('overS').textContent = over[1]; $('overT').style.color = gold ? 'var(--gold)' : '#fff'; }
   }
 
   // ---------- 화면 배치: 세로면 통째로 돌려서 가로로 ----------

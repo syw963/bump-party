@@ -1,6 +1,8 @@
 // 봇끼리만 붙여 보는 시험 (화면 없이 계산만). 라운드가 얼마나 걸리는지, 한 봇만 계속 이기지 않는지 숫자로 봐요.
 //   node tools/botsim.js            → 8명으로 200판
 //   node tools/botsim.js 4 500      → 4명으로 500판
+//   node tools/botsim.js 8 300 hard → 모두 어려움 봇 (easy · normal · hard)
+//   node tools/botsim.js 6 300 mix  → 쉬움 · 보통 · 어려움을 섞어서 (난이도별 우승 수가 나옴)
 //   node tools/botsim.js knock      → 밀리는 거리 재기 (기획서의 2.7m / 8.2m 확인)
 'use strict';
 const S = require('../sim.js');
@@ -25,13 +27,16 @@ if (process.argv[2] === 'knock') {
   process.exit(0);
 }
 
-const n = Math.max(2, Math.min(8, Number(process.argv[2]) || 8)), rounds = Number(process.argv[3]) || 200;
+const n = Math.max(2, Math.min(8, Number(process.argv[2]) || 8)), rounds = Number(process.argv[3]) || 200, mode = process.argv[4] || 'normal';
+const ORDER = ['easy', 'normal', 'hard'], NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
+const levelOf = (i) => (mode === 'mix' ? ORDER[i % 3] : S.BOT_LEVELS[mode] ? mode : 'normal');
+const byLevel = { easy: [0, 0, 0], normal: [0, 0, 0], hard: [0, 0, 0] }; // [우승, 등수 합, 참가]
 const wins = new Array(n).fill(0), places = new Array(n).fill(0);
 let total = 0, longest = 0, shortest = 1e9, ko = 0, self = 0, dashes = 0, hits = 0, draws = 0;
 const bucket = {};
 for (let k = 0; k < rounds; k++) {
   const w = S.createWorld();
-  for (let i = 0; i < n; i++) S.addCar(w, i + 1, { bot: 'normal' });
+  for (let i = 0; i < n; i++) S.addCar(w, i + 1, { bot: levelOf(i) });
   S.startRound(w);
   let guard = 120 * 200;
   while (w.mode !== 'over' && guard-- > 0) {
@@ -43,12 +48,13 @@ for (let k = 0; k < rounds; k++) {
   const t = w.t; total += t; longest = Math.max(longest, t); shortest = Math.min(shortest, t);
   const key = Math.floor(t / 15) * 15; bucket[key] = (bucket[key] || 0) + 1;
   if (w.draw) draws++;
-  for (const c of w.cars) { places[c.id - 1] += c.place; if (c.id === w.winner) wins[c.id - 1]++; }
+  for (const c of w.cars) { places[c.id - 1] += c.place; const L = byLevel[c.bot.level]; L[1] += c.place; L[2]++; if (c.id === w.winner) { wins[c.id - 1]++; L[0]++; } }
 }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-console.log(`${n}명 × ${rounds}판 (보통 봇)`);
+console.log(`${n}명 × ${rounds}판 (${mode === 'mix' ? '난이도 섞음' : NAME[levelOf(0)] + ' 봇'})`);
 console.log(`라운드 길이: 평균 ${mmss(total / rounds)}, 가장 짧게 ${mmss(shortest)}, 가장 길게 ${mmss(longest)}`);
 console.log('길이 분포: ' + Object.keys(bucket).map(Number).sort((a, b) => a - b).map((s) => `${mmss(s)}~ ${Math.round(bucket[s] / rounds * 100)}%`).join(', '));
 console.log(`떨어짐: 밀려서 ${ko} (${Math.round(ko / (ko + self) * 100)}%), 혼자 ${self}. 공동 1등 ${draws}판`);
 console.log(`한 판에 부딪힘 ${(hits / rounds).toFixed(1)}번, 돌진 ${(dashes / rounds).toFixed(1)}번`);
-console.log('자리별 우승 수: ' + wins.join(' ') + '  (고르면 한 봇이 유리하지 않다는 뜻)');
+if (mode === 'mix') for (const k of ORDER) { const L = byLevel[k]; if (L[2]) console.log(`${NAME[k]}: 봇 한 대당 우승 ${(L[0] / (L[2] / rounds)).toFixed(1)}판, 평균 ${(L[1] / L[2]).toFixed(1)}등`); }
+else console.log('자리별 우승 수: ' + wins.join(' ') + '  (고르면 한 봇이 유리하지 않다는 뜻)');
