@@ -14,41 +14,68 @@
   #lobby.on { display: block; }
   #lobby h1 { margin: 0 0 2px; font-size: 30px; letter-spacing: 1px; }
   #lobby h1 span { color: var(--gold); }
-  #lobby .sub { margin: 0 0 12px; color: var(--dim); font-size: 14px; }
-  #qr { display: block; width: 132px; height: 132px; padding: 8px; background: #fff; border-radius: 12px; margin: 0 auto 6px; }
-  #url { text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 12px; word-break: break-all; }
+  #lobby .sub { margin: 0 0 10px; color: var(--dim); font-size: 14px; }
+  #qr { display: block; width: 120px; height: 120px; padding: 7px; background: #fff; border-radius: 12px; margin: 0 auto 6px; }
+  #url { text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 10px; word-break: break-all; }
   #plist { list-style: none; margin: 0 0 12px; padding: 0; font-size: 15px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
   #plist li { display: flex; align-items: center; gap: 7px; padding: 3px 0; min-width: 0; white-space: nowrap; overflow: hidden; }
   #plist i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
   #plist em { font-style: normal; color: var(--dim); font-size: 12px; margin-left: auto; }
   #plist .off { opacity: .45; }
   #plist .empty { color: var(--dim); font-size: 14px; grid-column: 1 / 3; }
-  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 15px; }
   .row b { margin-left: auto; min-width: 22px; text-align: center; font-size: 18px; }
+  .seg { margin-left: auto; display: flex; background: rgba(255,255,255,.1); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { padding: 6px 11px; font-size: 14px; font-weight: 700; background: none; color: var(--dim); border-radius: 8px; }
+  .seg button.on { background: #fff; color: #1a2036; }
+  .seg.dim { opacity: .4; }
   button { font: inherit; color: #fff; border: 0; border-radius: 12px; cursor: pointer; }
   .step { width: 36px; height: 36px; background: rgba(255,255,255,.16); font-size: 20px; font-weight: 800; }
   #start { width: 100%; padding: 14px; font-size: 20px; font-weight: 800; background: #2f8bff; }
   #start:disabled { background: rgba(255,255,255,.14); color: var(--dim); cursor: default; }
-  #hint { margin: 10px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.5; }
+  #hint { margin: 9px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
   #last { position: fixed; right: 16px; top: 16px; width: 250px; padding: 14px 16px; display: none; font-size: 15px; }
   #last.on { display: block; }
   #last h2 { margin: 0 0 8px; font-size: 16px; color: var(--gold); }
   #last div { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
-  #last div span { margin-left: auto; color: var(--dim); font-size: 13px; }
+  #last div span { margin-left: auto; font-weight: 700; }
+  #last div u { text-decoration: none; color: var(--dim); width: 28px; flex: none; }
   #last i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
   #top { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 10px 22px; font-size: 22px; font-weight: 800; display: none; white-space: nowrap; text-align: center; }
   #top.on { display: block; }
   #top small { display: block; font-size: 15px; font-weight: 600; color: var(--dim); margin-top: 2px; }
+  #top em { font-style: normal; color: var(--gold); margin-right: 14px; }
   #top.warn small { color: var(--red); }
-  #big { position: fixed; left: 0; right: 0; top: 15%; text-align: center; font-size: 110px; font-weight: 900; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #big { position: fixed; left: 0; right: 0; top: 7%; text-align: center; font-size: 110px; font-weight: 900; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .2s; }
   #big.on { opacity: 1; }
-  #big small { display: block; font-size: 30px; margin-top: 6px; }
+  #big small { display: block; font-size: 30px; margin-top: -4px; color: #fff; }
   #feed { position: fixed; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
   #feed div { padding: 7px 14px; font-size: 17px; font-weight: 700; background: var(--panel); border-radius: 999px; animation: in .2s; }
   #feed b { font-weight: 800; }
   #stop { position: fixed; left: 16px; bottom: 16px; padding: 8px 14px; font-size: 13px; background: rgba(18,22,38,.6); color: var(--dim); display: none; }
   #stop.on { display: block; }
   @keyframes in { from { transform: translateX(30px); opacity: 0; } }
+  /* 라운드 사이 점수판 · 최종 결과 */
+  #board { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); padding: 20px 26px 18px; display: none; }
+  #board.on { display: block; animation: pop .25s; }
+  #board h2 { margin: 0; font-size: 26px; text-align: center; }
+  #board h2 span { color: var(--gold); }
+  #board .champ { text-align: center; font-size: 46px; font-weight: 900; margin: 6px 0 2px; text-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  #board .note { text-align: center; color: var(--dim); font-size: 15px; margin: 4px 0 12px; }
+  #board .r { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 12px; font-size: 21px; font-weight: 700; animation: rowin .3s backwards; }
+  #board .r.top { background: rgba(255,210,58,.16); }
+  #board .r u { text-decoration: none; width: 44px; flex: none; color: var(--dim); font-size: 18px; }
+  #board .r.top u { color: var(--gold); }
+  #board .r i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+  #board .r .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #board .r .nm small { color: var(--dim); font-size: 13px; font-weight: 600; margin-left: 6px; }
+  #board .r .ko { color: var(--dim); font-size: 14px; font-weight: 600; width: 74px; text-align: right; flex: none; }
+  #board .r .g { color: var(--gold); font-size: 17px; width: 46px; text-align: right; flex: none; }
+  #board .r .p { width: 70px; text-align: right; flex: none; font-size: 24px; font-weight: 900; }
+  #board .r .p small { font-size: 14px; font-weight: 600; color: var(--dim); margin-left: 2px; }
+  #board .how { text-align: center; color: var(--dim); font-size: 13px; margin: 10px 0 0; }
+  @keyframes pop { from { transform: translate(-50%, -46%); opacity: 0; } }
+  @keyframes rowin { from { transform: translateY(10px); opacity: 0; } }
 </style>
 </head>
 <body>
@@ -61,12 +88,15 @@
   <div id="url"></div>
   <ul id="plist"></ul>
   <div class="row">봇 <button class="step" id="botm">−</button><b id="botn">0</b><button class="step" id="botp">+</button></div>
+  <div class="row">봇 실력 <div class="seg" id="lvl"><button data-v="easy">쉬움</button><button data-v="normal">보통</button><button data-v="hard">어려움</button></div></div>
+  <div class="row">라운드 <div class="seg" id="rnd"><button data-v="3">3</button><button data-v="5">5</button><button data-v="7">7</button></div></div>
   <button id="start" disabled>시작</button>
-  <p id="hint">폰으로 QR을 찍고 들어오세요. 기다리는 동안 원판 위에서 자유롭게 몰아 볼 수 있어요.<br>이 컴퓨터로 해 보려면 새 탭에서 위 주소를 열고 <b>방향키 + 스페이스</b>.</p>
+  <p id="hint">폰으로 QR을 찍고 들어오세요. 기다리는 동안 원판 위에서 몰아 볼 수 있어요. 이 컴퓨터로는 새 탭에서 위 주소를 열고 <b>방향키 + 스페이스</b>.</p>
 </div>
 <div class="panel" id="last"></div>
 <div class="panel" id="top"></div>
 <div id="big"></div>
+<div class="panel" id="board"></div>
 <div id="feed"></div>
 <button id="stop">대기실로</button>
 
@@ -119,6 +149,8 @@ const sfx = (() => {
     drop() { if (!ac) return; noise(1.1, 0.7, 'lowpass', 220); tone(70, 0.9, 'sine', 0.5, 0, 30); },
     fall() { if (!ac) return; tone(900, 0.7, 'sine', 0.2, 0, 140); },
     win() { if (!ac) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'triangle', 0.25, i * 0.13)); },
+    tick() { if (!ac) return; tone(720, 0.07, 'triangle', 0.1); },
+    final() { if (!ac) return; [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i === 6 ? 0.9 : 0.2, 'triangle', 0.26, i * 0.16)); [262, 330, 392].forEach((f) => tone(f, 1.2, 'sine', 0.14, 0.96)); },
   };
 })();
 addEventListener('pointerdown', sfx.on); addEventListener('keydown', sfx.on);
@@ -173,7 +205,7 @@ function buildBands() {
   dot.rotation.x = -Math.PI / 2; dot.position.y = 0.01; bands[bands.length - 1].g.add(dot);
 }
 buildBands();
-let shownRing = -1;
+let shownRing = -1, shownMode = '';
 function resetBands(ring) { bands.forEach((b, k) => { b.fallT = -1; b.g.visible = k >= ring; b.g.position.set(0, 0, 0); b.g.rotation.set(0, 0, 0); b.g.scale.set(1, 1, 1); b.mat.opacity = 1; b.wall.opacity = 1; b.mat.color.copy(b.base); }); shownRing = ring; }
 
 // 차: 둥근 범퍼카. 하얀 앞코가 가는 방향
@@ -230,18 +262,48 @@ function paintState() {
   const ul = $('plist');
   ul.innerHTML = s.players.length ? s.players.map((p) => `<li class="${p.up ? '' : 'off'}"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.bot ? '봇' : p.up ? '' : '끊김'}</em></li>`).join('') : '<li class="empty">아직 아무도 없어요</li>';
   $('botn').textContent = s.bots;
+  for (const b of $('lvl').children) b.classList.toggle('on', b.dataset.v === s.level);
+  $('lvl').classList.toggle('dim', !s.bots);
+  for (const b of $('rnd').children) b.classList.toggle('on', +b.dataset.v === s.rounds);
   $('start').disabled = s.players.length < 2;
   $('start').textContent = s.players.length < 2 ? '2명부터 시작할 수 있어요' : `시작 (${s.players.length}명)`;
   const L = $('last');
   if (lobby && s.last) {
     L.classList.add('on');
-    L.innerHTML = `<h2>지난 판: ${s.last.winner ? esc(s.last.winner) + ' 승리' : '승자 없음'}</h2>` + s.last.rows.map((r) => `<div><i style="background:${r.color}"></i>${r.place}등 ${esc(r.name)}<span>${r.kos ? '밀어냄 ' + r.kos : ''}</span></div>`).join('');
+    L.innerHTML = `<h2>지난 경기: ${s.last.winner ? esc(s.last.winner) + ' 우승' : '우승자 없음'}</h2>` + s.last.rows.map((r) => `<div><u>${r.rank}위</u><i style="background:${r.color}"></i>${esc(r.name)}<span>${r.pts}점</span></div>`).join('');
   } else L.classList.remove('on');
+  paintBoard();
+}
+// 라운드 사이 점수판 · 마지막 라운드 뒤 최종 결과
+let boardKey = '';
+function paintBoard() {
+  const B = $('board'), m = state && state.match;
+  if (!m || (m.phase !== 'board' && m.phase !== 'final')) { B.classList.remove('on'); boardKey = ''; return; }
+  const key = m.phase + m.round; if (key === boardKey) return; boardKey = key;
+  const fin = m.phase === 'final', top = m.table.filter((r) => r.rank === 1);
+  $('big').classList.remove('on');
+  let h = fin
+    ? `<h2><span>최종 결과</span></h2><div class="champ" style="color:${top[0] ? top[0].color : '#fff'}">${top.length ? top.map((r) => esc(r.name)).join(' · ') + ' 우승!' : '우승자 없음'}</div><p class="note">${m.round}라운드 합산${top.length > 1 ? ' · 공동 우승' : ''}</p>`
+    : `<h2>${m.round}라운드 끝 <span>점수</span></h2><p class="note">${m.round + 1 >= m.rounds ? '다음이 마지막 라운드' : `다음은 ${m.round + 1}라운드 (모두 ${m.rounds}라운드)`}</p>`;
+  h += m.table.map((r, i) => `<div class="r${r.rank === 1 ? ' top' : ''}" style="animation-delay:${i * 0.06}s"><u>${r.rank}위</u><i style="background:${r.color}"></i><span class="nm">${esc(r.name)}${r.place === 1 && !fin ? '<small>이번 1등</small>' : ''}</span><span class="ko">${r.kos ? '밀어냄 ' + r.kos : ''}</span><span class="g">${fin || !r.place ? '' : '+' + r.gain}</span><span class="p" data-a="${fin ? r.pts : r.pts - r.gain}" data-b="${r.pts}">${fin ? r.pts : r.pts - r.gain}<small>점</small></span></div>`).join('');
+  h += '<p class="how">점수 = 나보다 먼저 떨어진 사람 수 + 1등 3점 + 밀어낼 때마다 2점</p>';
+  B.innerHTML = h; B.classList.add('on');
+  if (fin) { sfx.final(); return; }
+  // 이번 라운드 점수가 올라가는 모습
+  const t0 = performance.now() + 700, cells = [...B.querySelectorAll('.p')];
+  let lastTick = 0;
+  (function up(now) {
+    if (boardKey !== key) return;
+    const k = Math.max(0, Math.min(1, (now - t0) / 900));
+    for (const c of cells) { const a = +c.dataset.a, b = +c.dataset.b; c.firstChild.nodeValue = Math.round(a + (b - a) * k); }
+    if (k > 0 && k < 1 && now - lastTick > 90) { lastTick = now; sfx.tick(); }
+    if (k < 1) requestAnimationFrame(up);
+  })(performance.now());
 }
 let bigT = 0;
 function big(html, ms, color) { const b = $('big'); b.innerHTML = html; b.style.color = color || '#fff'; b.classList.add('on'); clearTimeout(bigT); if (ms) bigT = setTimeout(() => b.classList.remove('on'), ms); }
 function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').appendChild(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild.remove(); }
-let shake = 0, lastCount = 0;
+let shake = 0, lastCount = 0, slowT = 0; // slowT: 마지막 밀어내기 느린 화면 동안 살짝 다가감
 function onEvents(list) {
   for (const e of list) {
     if (e.k === 'hit') { burst(e.x, e.z, e.pow, e.dash); sfx.hit(e.pow, e.dash); if (e.pow > 4) shake = Math.max(shake, Math.min(0.9, e.pow * (e.dash ? 0.05 : 0.03))); }
@@ -250,7 +312,12 @@ function onEvents(list) {
     else if (e.k === 'drop') { sfx.drop(); shake = Math.max(shake, 0.5); }
     else if (e.k === 'fall') { sfx.fall(); feed(e.by ? `${tag(e.by)} → ${tag(e.id)} 밀어냄` : `${tag(e.id)} 혼자 떨어짐`); }
     else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); }
-    else if (e.k === 'over') { const p = people.get(e.winner); big(p ? `${esc(p.name)} 승리!` + (e.draw ? '<small>공동 1등</small>' : '') : '승자 없음', 5500, p ? p.color : '#fff'); sfx.win(); }
+    else if (e.k === 'over') {
+      const p = people.get(e.winner), m = state && state.match;
+      const sub = [m ? `${m.round}라운드 1등` : '', e.draw ? '같이 떨어짐' : '', e.gain ? `+${e.gain}점` : ''].filter(Boolean).join(' · ');
+      big(p ? `${esc(p.name)} 승리!` + (sub ? `<small>${sub}</small>` : '') : '승자 없음', 5500, p ? p.color : '#fff'); sfx.win();
+      slowT = 1;
+    }
   }
 }
 function paintTop() {
@@ -259,7 +326,8 @@ function paintTop() {
   let alive = 0, total = 0; for (const c of F.c) { if (c[5] & 16) continue; total++; if (c[5] & 1) alive++; }
   t.classList.add('on'); t.classList.toggle('warn', F.w > 0 || F.fin);
   const sub = F.fin ? '원판이 계속 줄어들어요!' : F.w > 0 ? `바깥 고리가 떨어져요! ${Math.ceil(F.w)}` : `다음 고리까지 ${Math.ceil(F.d)}초`;
-  t.innerHTML = `남은 사람 ${alive} / ${total}<small>${sub}</small>`;
+  const m = state && state.match;
+  t.innerHTML = `${m ? `<em>${m.round} / ${m.rounds} 라운드</em>` : ''}남은 사람 ${alive} / ${total}<small>${sub}</small>`;
 }
 
 // ---------- 서버 ----------
@@ -287,6 +355,8 @@ function connect() {
 connect();
 $('botm').onclick = () => state && send({ t: 'bots', n: Math.max(0, state.bots - 1) });
 $('botp').onclick = () => state && send({ t: 'bots', n: Math.min(state.max - 1, state.bots + 1) });
+for (const b of $('lvl').children) b.onclick = () => send({ t: 'level', v: b.dataset.v });
+for (const b of $('rnd').children) b.onclick = () => send({ t: 'rounds', v: +b.dataset.v });
 $('start').onclick = () => send({ t: 'start' });
 $('stop').onclick = () => send({ t: 'stop' });
 addEventListener('keydown', (e) => { if (e.key === 'Enter' && state && state.mode === 'lobby') send({ t: 'start' }); });
@@ -301,7 +371,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   if (F) {
     // 원판
-    if (shownRing < 0 || F.ring < shownRing) resetBands(F.ring);
+    if (shownRing < 0 || F.ring < shownRing || (F.m !== shownMode && (F.m === 'lobby' || F.m === 'count'))) resetBands(F.ring); // (새 판은 고리가 떨어지는 모습 없이 바로)
+    shownMode = F.m;
     while (shownRing < F.ring) { bands[shownRing].fallT = 0; shownRing++; }
     bands.forEach((b, k) => {
       if (b.fallT >= 0) { // 떨어지는 고리
@@ -350,7 +421,8 @@ function frame(now) {
   shake *= Math.exp(-9 * dt);
   const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
   camX += ((state && state.mode === 'lobby' ? -camR * 0.42 : 0) - camX) * (1 - Math.exp(-3 * dt)); // 대기실에서는 왼쪽 안내판에 가리지 않게 원판을 오른쪽으로
-  camera.position.set(camX + sx, (camR * 1.7 + 8) * fit + sy, (camR * 1.36 + 7) * fit);
+  slowT = Math.max(0, slowT - dt); const zoom = 1 - 0.14 * Math.min(1, slowT * 3);
+  camera.position.set(camX + sx, (camR * 1.7 + 8) * fit * zoom + sy, (camR * 1.36 + 7) * fit * zoom);
   camera.lookAt(camX + sx, sy, camR * 0.08);
   renderer.render(scene, camera);
 }
