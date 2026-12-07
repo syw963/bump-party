@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bump Party">
+<meta name="theme-color" content="#12162a">
 <title>BUMP PARTY</title>
 <style>
   :root { --me: #2f8bff; --dim: rgba(255,255,255,.62); --gold: #ffd23a; --red: #ff3d5a; }
@@ -54,6 +58,26 @@
   #over span { font-size: 18px; color: var(--dim); }
   #net { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px; text-align: center; font-size: 13px; background: var(--red); display: none; z-index: 9; }
   #net.on { display: block; }
+
+  /* ---------- 전체화면 · 홈 화면 앱: 노치 · 홈바 · 둥근 모서리를 피하는 여백 ----------
+     조작 화면 기준 왼쪽 · 오른쪽 · 위 · 아래. 세로로 든 폰은 조작 화면을 90도 돌려 그리므로
+     조작 화면의 왼쪽 = 폰의 위(노치), 오른쪽 = 폰의 아래(홈바), 위 = 폰의 오른쪽, 아래 = 폰의 왼쪽 */
+  #pad { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+  #pad.rot { --sl: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-left, 0px); }
+  #bar { height: calc(44px + var(--st)); padding: var(--st) max(14px, var(--sr)) 0 max(14px, var(--sl)); }
+  .zone { top: calc(44px + var(--st)); bottom: var(--sb); width: calc((100% - var(--sl) - var(--sr)) / 2); }
+  #zl { left: var(--sl); } #zr { right: var(--sr); }
+  #pad.swap #zl { left: auto; right: var(--sr); } #pad.swap #zr { right: auto; left: var(--sl); }
+  #over { top: calc(44px + var(--st)); }
+  #join { padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+  #net { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  #fsBtn[hidden] { display: none; }
+  #bar #fsBtn { padding: 5px 9px; line-height: 0; color: #fff; } /* (네 귀퉁이 그림: 전체화면 / 안쪽으로 접힌 그림: 창으로) */
+  #fsTip { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(10,12,24,.86); z-index: 8; word-break: keep-all; }
+  #fsTip.on { display: flex; }
+  #fsTip div { max-width: 420px; padding: 18px 20px; border-radius: 18px; background: #1d2240; text-align: center; font-size: 15px; line-height: 1.6; color: var(--dim); }
+  #fsTip div b { color: #fff; }
+  #fsTip button { margin-top: 12px; font: inherit; font-size: 15px; font-weight: 800; color: #fff; background: #2f8bff; border: 0; border-radius: 12px; padding: 9px 26px; }
 </style>
 </head>
 <body>
@@ -66,12 +90,13 @@
 </section>
 
 <div id="pad">
-  <div id="bar"><i></i><b id="myname"></b><span id="status"></span><button id="teamBtn">팀 바꾸기</button><button id="swapBtn">좌우 바꾸기</button><button id="leave">나가기</button></div>
+  <div id="bar"><i></i><b id="myname"></b><span id="status"></span><button id="teamBtn">팀 바꾸기</button><button id="swapBtn">좌우 바꾸기</button><button id="fsBtn" hidden aria-label="전체화면" title="전체화면"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button><button id="leave">나가기</button></div>
   <div class="zone" id="zl"><div id="base"><div id="knob"></div></div><div class="hint"><b>스틱</b>: 미는 쪽으로 가요 (큰 화면 기준)</div></div>
   <div class="zone" id="zr"><div id="dash"><div id="fill"></div><b>돌진</b><small id="dashSub">어디든 누르면 돼요</small></div></div>
   <div id="over"><b id="overT"></b><span id="overS"></span></div>
   <div id="danger"></div>
   <div id="flash"></div>
+  <div id="fsTip"><div>아이폰 사파리는 웹 화면을 바로 전체화면으로 만들 수 없어요.<br>사파리의 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>로 아이콘을 만들고, 그 아이콘으로 열면 <b>주소창 없이 전체화면</b>이에요.<br><button id="fsTipX">알겠어요</button></div></div>
 </div>
 <div id="net">다시 연결하는 중…</div>
 
@@ -131,7 +156,7 @@
     send({ t: 'join', key: key, name: n });
     keepAwake();
   }
-  $('go').onclick = join;
+  $('go').onclick = function () { fullOnce(); join(); };
   $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') join(); });
   $('leave').onclick = function () { autoJoin = false; send({ t: 'leave' }); };
   $('teamBtn').onclick = function () { send({ t: 'team' }); }; // 팀전 대기실에서만 보임
@@ -185,7 +210,7 @@
   var rotated = false;
   function layout() {
     var w = window.innerWidth, h = window.innerHeight, pad = $('pad');
-    rotated = h > w;
+    rotated = h > w; pad.classList.toggle('rot', rotated);
     pad.style.width = (rotated ? h : w) + 'px'; pad.style.height = (rotated ? w : h) + 'px';
     pad.style.transform = rotated ? 'rotate(90deg) translateY(-100%)' : '';
   }
@@ -257,6 +282,27 @@
     var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = true; keyStick();
   });
   window.addEventListener('keyup', function (e) { var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false; if (me) keyStick(); });
+
+  // ---------- 전체화면: 안드로이드 · 패드는 브라우저 기능으로 (처음 누를 때 저절로, 그 뒤로는 '전체' 버튼).
+  // 아이폰 사파리는 이 기능이 없어서 '홈 화면에 추가'로 연 경우에만 전체화면 → 버튼을 누르면 방법을 알려 줌 ----------
+  var fs = (function () {
+    var el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, ex = document.exitFullscreen || document.webkitExitFullscreen;
+    var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+    function now() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+    function lock() { try { var p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(function () {}); } catch (e) { /* 지원 안 함 */ } }
+    function enter() { if (!req || now()) return; try { var p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(lock, function () {}); else lock(); } catch (e) { /* 거절됨 */ } }
+    function exit() { if (!ex || !now()) return; try { var p = ex.call(document); if (p && p.catch) p.catch(function () {}); } catch (e) { /* 무시 */ } }
+    return { supported: !!req, standalone: standalone, now: now, enter: enter, exit: exit };
+  })();
+  var touchPhone = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), fsTried = false;
+  function fullOnce() { if (fsTried || !touchPhone || fs.standalone || !fs.supported) return; fsTried = true; fs.enter(); } // (전체화면은 손가락을 뗄 때만 허락됨)
+  var fsBtn = $('fsBtn');
+  fsBtn.hidden = fs.standalone || (!fs.supported && !touchPhone); // 홈 화면 앱은 이미 전체화면, 컴퓨터는 필요 없음
+  function syncFs() { var on = fs.now(); fsBtn.querySelector('path').setAttribute('d', on ? 'M7 2v5H2M13 2v5h5M13 18v-5h5M7 18v-5H2' : 'M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5'); fsBtn.setAttribute('aria-label', on ? '창으로' : '전체화면'); fsBtn.title = on ? '창으로' : '전체화면'; setTimeout(layout, 150); }
+  document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
+  fsBtn.addEventListener('click', function () { fsTried = true; if (!fs.supported) $('fsTip').classList.add('on'); else if (fs.now()) fs.exit(); else fs.enter(); });
+  $('fsTip').addEventListener('click', function (e) { if (e.target === this || e.target.id === 'fsTipX') this.classList.remove('on'); });
+  $('pad').addEventListener('pointerup', function (e) { if (stickId === null && !(e.target.closest && e.target.closest('button'))) fullOnce(); }); // 허브에서 바로 넘어와 참가 버튼을 안 누른 폰: 조작 화면을 처음 누를 때
 
   connect();
 })();
