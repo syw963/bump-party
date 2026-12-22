@@ -151,6 +151,7 @@
     <div class="row"><label>방식</label><div class="seg" id="tms"><button data-v="0">개인전</button><button data-v="2">2팀</button><button data-v="3">3팀</button><button data-v="4">4팀</button></div><span id="teamInfo"></span></div>
     <div class="row" id="colorRow"><label>내 색</label><div class="colors" id="colors"></div></div>
     <div class="row"><label>조작</label><button class="opt" id="swap">스틱 왼쪽 · 돌진 오른쪽</button></div>
+    <div class="row"><label>음악</label><button class="opt" id="music"></button></div>
   </div>
   <div class="card"><h2>내 기록 (이 기기에만 저장돼요)</h2><div id="recs"></div></div>
   <div class="card"><p class="help">
@@ -202,6 +203,7 @@ window.__fs = (function () {
   return { supported: !!req, now: now, enter: enter, exit: exit };
 })();
 </script>
+<script src="bgm.js"></script><script src="bgm-songs.js"></script><script src="bgm-game.js"></script>
 <script type="module">
 // 혼자 연습: 원래는 서버(server.js)가 하는 일 — 판 계산, 봇, 라운드 · 점수 — 을 이 페이지 안에서 대신함.
 // 규칙 · 물리 · 봇은 서버와 같은 sim.js를 그대로 쓰고, 화면은 큰 화면(host.html)과 같은 모양에 폰 조작을 겹쳐 올림.
@@ -270,6 +272,7 @@ const sfx = (() => {
     ac = new AC(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    BGM.start(ac); // 배경음악도 같이 켬 (bgm.js)
   }
   function tone(freq, dur, type, vol, at, slide) {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (at || 0);
@@ -306,6 +309,13 @@ const sfx = (() => {
   };
 })();
 addEventListener('pointerdown', sfx.on); addEventListener('keydown', sfx.on);
+// 배경음악: 연주기 bgm.js · 악보 bgm-songs.js · 언제 무슨 곡인지 bgm-game.js (큰 화면과 같음). 폰이라 가볍게(lite), 화면을 나가면 멈춤
+BGM.setup({ key: 'bp_bgm', trim: 0.8, lite: true, pauseHidden: true }); BGM.button($('music'));
+setInterval(() => {
+  if (!world || mode !== 'match') return BgmGame.update({ mode: 'lobby' }); // 설정 화면 · 몸풀기
+  const cs = world.cars.filter((c) => !c.wait);
+  BgmGame.update({ mode: world.mode, phase: match ? match.phase : 'play', alive: cs.filter((c) => c.alive).length, total: cs.length, warn: world.warn > 0, fin: world.final });
+}, 250);
 // 진동은 안드로이드만 (아이폰은 화면 번쩍임으로 알림)
 const vibe = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* 무시 */ } };
 function flash(color) { const f = $('flash'); f.style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, ${color} 100%)`; f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 100); } // 가장자리만 번쩍 (판은 계속 보이게)
@@ -556,13 +566,13 @@ function onEvents(list) {
       if ((e.a === ME || e.b === ME) && e.pow >= 2) { flash(e.dash ? '#ffd23a' : '#ffffff'); vibe(e.pow > 9 ? [90, 30, 90] : e.pow > 5 ? 70 : 25); }
     } else if (e.k === 'dash') { sfx.dash(); if (e.id === ME) { vibe(15); const d = $('dashBtn'); d.classList.add('hit'); setTimeout(() => d.classList.remove('hit'), 90); } }
     else if (e.k === 'warn') sfx.warn();
-    else if (e.k === 'drop') { sfx.drop(); shake = Math.max(shake, 0.5); }
+    else if (e.k === 'drop') { sfx.drop(); BGM.duck(0.5, 0.5, 0.8); shake = Math.max(shake, 0.5); }
     else if (e.k === 'fall') {
       sfx.fall(); feed(e.by ? `${tag(e.by)} → ${tag(e.id)} 밀어냄` : `${tag(e.id)} 혼자 떨어짐`);
       if (e.id === ME) { flash('#ff3d5a'); vibe([250]); }
-    } else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); }
+    } else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); BgmGame.go(); }
     else if (e.k === 'over') {
-      slowUntil = clock + SLOW_S; slowT = 1; fast = false;
+      slowUntil = clock + SLOW_S; slowT = 1; fast = false; BGM.duck(0.6, 1.2, 1.2);
       if (!match) continue;
       scoreRound(); match.until = clock + SLOW_S + OVER_S;
       if (e.teams) { // 팀전: 이긴 팀

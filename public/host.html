@@ -67,6 +67,7 @@
   #feed b { font-weight: 800; }
   #stop { position: fixed; left: 16px; bottom: 16px; padding: 8px 14px; font-size: 13px; background: rgba(18,22,38,.6); color: var(--dim); display: none; }
   #stop.on { display: block; }
+  #music { position: fixed; right: 16px; bottom: 16px; padding: 8px 14px; font-size: 13px; background: rgba(18,22,38,.6); color: var(--dim); }
   @keyframes in { from { transform: translateX(30px); opacity: 0; } }
   /* 라운드 사이 점수판 · 최종 결과 */
   #board { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); padding: 20px 26px 18px; display: none; }
@@ -122,8 +123,10 @@
 <div class="panel" id="board"></div>
 <div id="feed"></div>
 <button id="stop">대기실로</button>
+<button id="music" title="누를 때마다 보통 → 작게 → 꺼짐"></button>
 
 <script src="/hub.js"></script>
+<script src="/bgm.js"></script><script src="/bgm-songs.js"></script><script src="/bgm-game.js"></script>
 <script type="module">
 import * as THREE from '/vendor/three.module.min.js';
 
@@ -138,12 +141,13 @@ const tcol = (p) => (TEAMS.length && TEAMS[p.team] ? TEAMS[p.team].color : p.col
 // ---------- 소리 (파일 없이 웹 오디오로 만듦. 브라우저 규칙 때문에 화면을 한 번 눌러야 켜짐) ----------
 const sfx = (() => {
   let ac = null, master = null, noiseBuf = null;
-  function on() {
+  function on(c) { // c: 이미 켜져 있는 소리 장치(BGM.auto가 줌). 없으면 새로 만듦
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
+    ac = c instanceof AC ? c : new AC(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    BGM.start(ac); // 배경음악도 같이 켬 (bgm.js)
   }
   function tone(freq, dur, type, vol, at, slide) {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (at || 0);
@@ -180,6 +184,14 @@ const sfx = (() => {
   };
 })();
 addEventListener('pointerdown', sfx.on); addEventListener('keydown', sfx.on);
+// 배경음악: 연주기 bgm.js · 악보 bgm-songs.js · 언제 무슨 곡인지 bgm-game.js. 큰 화면에서만 나옴 (폰마다 틀면 박자가 어긋나서)
+BGM.setup({ key: 'bp_bgm' }); BGM.button($('music'));
+BGM.auto(sfx.on); // 허브에서 넘어온 화면은 누르지 않아도 소리가 날 수 있음
+setInterval(() => {
+  if (!F || !state) return;
+  const cs = F.c.filter((c) => !(c[5] & 16));
+  BgmGame.update({ mode: F.m, phase: state.match ? state.match.phase : 'play', alive: cs.filter((c) => c[5] & 1).length, total: cs.length, warn: F.w > 0, fin: F.fin });
+}, 250);
 
 // ---------- 그림 ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true });
@@ -364,9 +376,9 @@ function onEvents(list) {
     else if (e.k === 'hit') { burst(e.x, e.z, e.pow, e.dash); sfx.hit(e.pow, e.dash); if (e.pow > 4) shake = Math.max(shake, Math.min(0.9, e.pow * (e.dash ? 0.05 : 0.03))); }
     else if (e.k === 'dash') sfx.dash();
     else if (e.k === 'warn') sfx.warn();
-    else if (e.k === 'drop') { sfx.drop(); shake = Math.max(shake, 0.5); }
+    else if (e.k === 'drop') { sfx.drop(); BGM.duck(0.5, 0.5, 0.8); shake = Math.max(shake, 0.5); }
     else if (e.k === 'fall') { sfx.fall(); feed(e.by ? `${tag(e.by)} → ${tag(e.id)} 밀어냄` : `${tag(e.id)} 혼자 떨어짐`); }
-    else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); }
+    else if (e.k === 'go') { big('출발!', 800); sfx.beep(true); BgmGame.go(); }
     else if (e.k === 'over') {
       const p = people.get(e.winner), m = state && state.match;
       if (e.teams) { // 팀전: 이긴 팀
@@ -376,7 +388,7 @@ function onEvents(list) {
         const sub = [m ? `${m.round}라운드 1등` : '', e.draw ? '같이 떨어짐' : '', e.gain ? `+${e.gain}점` : ''].filter(Boolean).join(' · ');
         big(p ? `${esc(p.name)} 승리!` + (sub ? `<small>${sub}</small>` : '') : '승자 없음', 5500, p ? p.color : '#fff');
       }
-      sfx.win();
+      sfx.win(); BGM.duck(0.6, 1.2, 1.2);
       slowT = 1;
     }
   }
