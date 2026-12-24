@@ -2,6 +2,7 @@
 // - 메인 화면(이 컴퓨터): http://localhost:PORT/host
 // - 폰: http://<컴퓨터 주소>:PORT/  (터치만 쓰니까 카트 · 펜싱 터치 모드처럼 웹소켓으로 주고받음)
 // - 판정은 전부 서버가 함. 폰은 스틱 방향과 '돌진을 눌렀다'만 보냄. 규칙 · 물리 숫자는 sim.js에 모여 있어요.
+// - 스틱은 빠른 길(허브의 link/server.js)로 계속 되풀이해 보냄: 하나가 사라져도 0.03초 뒤 새 값이 옴. 나머지(참가 · 돌진 · 상태)는 웹소켓
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -59,6 +60,29 @@ function hubWho(token, cb) {
   let done = false; const fin = (v) => { if (!done) { done = true; cb(v); } };
   const req = http.get(HUB_URL + '/api/who?t=' + encodeURIComponent(token), (r) => { let b = ''; r.on('data', (c) => { b += c; }); r.on('end', () => { try { const j = JSON.parse(b); fin(typeof j.id === 'string' ? j.id : null); } catch { fin(null); } }); });
   req.on('error', () => fin(null)); req.setTimeout(3000, () => { req.destroy(); fin(null); });
+}
+
+// ---------- 폰과 잇는 길 ----------
+// 빠른 길은 허브 폴더에 있는 것을 같이 씀. 허브 없이 켰으면(LINK = null) 전부 웹소켓으로.
+const LINK = (() => { try { return require(path.join(HUB_DIR, 'link', 'server.js')); } catch { return null; } })();
+function fast(ws, text) { // 새것이 오면 옛것은 쓸모없는 소식 (밀려 있으면 안 보냄)
+  if (LINK) return LINK.fast(ws, text);
+  if (!ws || ws.readyState !== 1 || ws.bufferedAmount > 4096) return false;
+  ws.send(text); return true;
+}
+const IN_MS = Math.max(15, Math.min(60, Number(process.env.NET_MS) || 33)); // 폰이 스틱을 보내는 간격 (가만히 밀고 있으면 이 두 배)
+const SILENT_MS = 250;    // 몰던 폰이 이만큼 조용하면 브레이크 (가만히 밀고 있어도 0.066초마다 오므로, 이만큼 조용하면 끊긴 것)
+const SILENT_WS = 450;    // 빠른 길이 안 열린 폰은 이만큼 (웹소켓은 하나만 사라져도 다시 보내느라 0.2~0.3초쯤 멈춤: 그때마다 브레이크를 밟지 않게)
+const DASH_LATE_MS = 300; // 누른 지 이만큼 넘어서 온 돌진은 버림 (뒤늦게 튀어 나가 떨어지지 않게)
+const ECHO_MS = 200, ECHO = '{"t":"e"}'; // 스틱을 받고 있다는 답 (1초에 5번까지) → 폰이 '연결이 약해요'를 띄울지 정함
+const clock = () => performance.now();
+// 폰이 보낸 글의 n은 그 폰 화면이 열린 뒤로 지난 시간(ms). (받은 때 - n)이 가장 작았던 글이 안 밀리고 온 것이니, 그보다 더 걸린 만큼이 늦은 시간.
+// 폰과 이 컴퓨터의 시계가 조금씩 어긋나므로 지난 4~8초 안에서만 견줌
+function lateOf(ws, n, now) {
+  const C = ws.clk || (ws.clk = { at: now, min: Infinity, old: Infinity });
+  if (now - C.at > 4000) { C.old = C.min; C.min = Infinity; C.at = now; }
+  const d = now - n; if (d < C.min) C.min = d;
+  return d - Math.min(C.min, C.old);
 }
 
 // ---------- 네트워크 주소 ----------
@@ -159,8 +183,13 @@ function dropPlayer(p) {
 // ---------- 진행 ----------
 let lastReal = Date.now(), acc = 0;
 function tick() {
-  const now = Date.now();
-  acc += Math.min(0.1, (now - lastReal) / 1000) * (now < slowUntil ? SLOW_K : 1); lastReal = now;
+  const now = Date.now(), gap = now - lastReal;
+  acc += Math.min(0.1, gap / 1000) * (now < slowUntil ? SLOW_K : 1); lastReal = now;
+  const t = clock();
+  for (const p of players.values()) if (p.ws && p.ws.inAt) {
+    if (gap > 50) p.ws.inAt += gap; // 이 컴퓨터가 잠깐 멈췄던 시간은 폰이 조용했던 것으로 안 침 (그동안 온 스틱은 이 다음에 읽음)
+    if (t - p.ws.inAt > (LINK && LINK.path(p.ws) === 'fast' ? SILENT_MS : SILENT_WS)) letGo(S.getCar(world, p.id));
+  }
   while (acc >= S.P.H) { acc -= S.P.H; S.step(world); }
   if (world.ev.length) { events(world.ev); world.ev.length = 0; }
   if (match && world.mode === 'over' && now >= match.until) { // 승자 표시 → 점수판 → 다음 라운드 … → 최종 결과 → 대기실
@@ -307,6 +336,29 @@ function phoneState(p) {
   if (s !== p.lastSent) { p.lastSent = s; send(p.ws, s); }
 }
 
+// ---------- 스틱 ----------
+const unit = (v) => { v = Number(v); return isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0; };
+function steer(ws, c, m) {
+  if (Number.isFinite(m.n)) { // 계속 되풀이해 보내는 화면. (n이 없으면 바뀔 때만 보내는 예전 화면 → 조용해도 끊긴 것으로 안 봄)
+    if (m.n <= ws.inN) return; // 더 새 값이 먼저 왔음
+    const t = clock(); ws.inN = m.n; ws.inAt = t; lateOf(ws, m.n, t);
+    if (t - ws.echoAt >= ECHO_MS) { ws.echoAt = t; fast(ws, ECHO); }
+  }
+  if (c) { c.ix = unit(m.x); c.iz = unit(m.z); c.brake = false; }
+}
+// 몰던 폰이 끊김: 마지막 방향으로 계속 달리면 원판 밖으로 나가 버리니 브레이크를 밟아 줌. 다음 스틱 값이 오면 바로 다시 몰 수 있음
+function letGo(c) { if (c && (c.ix || c.iz)) { c.ix = c.iz = 0; c.brake = true; } }
+function dash(ws, c, m) {
+  if (!c || !c.alive) return;
+  let from = null;
+  if (Number.isFinite(m.n)) {
+    const late = lateOf(ws, m.n, clock()); if (late > DASH_LATE_MS) return;
+    if (m.n > ws.inN) steer(ws, c, m);  // 누른 순간의 스틱이 지금 아는 값보다 새것
+    from = { x: unit(m.x), z: unit(m.z), late: late > 40 ? late / 1000 : 0 }; // 그 사이 엄지가 움직였어도 누른 순간의 방향으로
+  }
+  c.wantDash = true; c.dashFrom = from;
+}
+
 // ---------- 메시지 ----------
 function onHost(ws, m) {
   if (m.t === 'start') return startMatch();
@@ -349,16 +401,16 @@ function onPhone(ws, m) {
   }
   const p = ws.player; if (!p) return;
   const c = S.getCar(world, p.id);
-  if (m.t === 'in') { if (c) { const x = Number(m.x), z = Number(m.z); c.ix = isFinite(x) ? Math.max(-1, Math.min(1, x)) : 0; c.iz = isFinite(z) ? Math.max(-1, Math.min(1, z)) : 0; } return; }
-  if (m.t === 'dash') { if (c && c.alive) c.wantDash = true; return; }
+  if (m.t === 'in') return steer(ws, c, m);
+  if (m.t === 'dash') return dash(ws, c, m);
   if (m.t === 'team') return moveTeam(p); // 팀 바꾸기 (대기실 · 팀전일 때만)
   if (m.t === 'leave') { console.log(`  - ${p.name}`); dropPlayer(p); }
 }
 function attach(ws, p) {
-  if (p.ws && p.ws !== ws) { p.ws.player = null; try { p.ws.close(); } catch { /* 무시 */ } }
+  if (p.ws && p.ws !== ws) { if (!ws.inAt) ws.inAt = p.ws.inAt; p.ws.player = null; try { p.ws.close(4001); } catch { /* 무시 */ } } // (조용했던 시간은 이어서 셈. 4001: 같은 폰의 다른 화면이 이어받음)
   p.ws = ws; p.up = true; p.lastSent = ''; ws.player = p;
   if (ws.acct) p.acct = ws.acct;
-  send(ws, { t: 'you', id: p.id, name: p.name, color: colorOf(p), cd: S.P.DASH_CD });
+  send(ws, { t: 'you', id: p.id, name: p.name, color: colorOf(p), cd: S.P.DASH_CD, net: IN_MS });
   pushAll();
 }
 
@@ -403,22 +455,24 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8 * 1024 });
 wss.on('error', () => {});
 wss.on('connection', (ws, req) => {
   ws.local = isLocal(req.socket.remoteAddress); ws.isAlive = true; ws.player = null; ws.role = null; ws.acct = null;
+  ws.inN = ws.inAt = ws.echoAt = 0; ws.clk = null; // 마지막 스틱의 n · 온 때, 마지막 답, 늦은 시간 재기
+  if (LINK) LINK.attach(ws, req); // (폰이 빠른 길로 보낸 것도 아래 'message'로 똑같이 들어옴)
   try { req.socket.setNoDelay(true); } catch { /* 무시 */ }
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('error', () => {});
   ws.on('message', (raw) => {
+    ws.isAlive = true; // (빠른 길로 오는 스틱도 살아 있다는 뜻: 웹소켓의 답만 밀려 있을 때 멀쩡한 폰을 끊지 않게)
     let m; try { m = JSON.parse(String(raw)); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'host') { if (!ws.local) return send(ws, { t: 'error', code: 'host_local_only' }); ws.role = 'host'; hosts.add(ws); send(ws, hostState()); return; }
-    if (ws.role === 'host') return onHost(ws, m);
-    onPhone(ws, m);
+    try { if (ws.role === 'host') onHost(ws, m); else onPhone(ws, m); } catch (e) { console.error('메시지 처리 오류:', e && e.message); } // 메시지 하나가 잘못돼도 서버는 계속
   });
   ws.on('close', () => {
     hosts.delete(ws);
     const p = ws.player;
     if (!p || p.ws !== ws) return;
     p.ws = null; p.up = false; p.lostAt = Date.now();
-    const c = S.getCar(world, p.id); if (c) { c.ix = c.iz = 0; } // (차는 그 자리에 서 있고, 밀리면 밀림)
+    letGo(S.getCar(world, p.id)); // (차는 멈춰 서 있고, 밀리면 밀림)
     setTimeout(() => { // 대기실에서 계속 끊겨 있으면 뺌 (라운드 중이면 라운드가 끝날 때)
       if (p.up || players.get(p.key) !== p || world.mode !== 'lobby') return;
       console.log(`  - ${p.name} (연결 끊김)`); dropPlayer(p);
