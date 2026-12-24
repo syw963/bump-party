@@ -82,6 +82,8 @@ function addCar(w, id, opt) {
     id, bot: opt && opt.bot ? newBot(opt.bot) : null, team: opt && opt.team >= 0 ? opt.team : -1,
     x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0,
     ix: 0, iz: 0, wantDash: false, // 입력: 스틱(-1~1), 돌진을 눌렀는지
+    brake: false,                  // 몰던 폰이 갑자기 조용해짐 → 설 때까지 브레이크 (서버만 켬. 새 스틱 값이 오면 서버가 끔)
+    dashFrom: null,                // 돌진을 누른 순간의 스틱과 늦게 온 시간(초): { x, z, late } (서버만 넣음. 없으면 지금 스틱을 씀)
     dashT: 0, cd: 0, stag: 0,
     alive: true, falling: false, fallT: 0, wait: false, // wait: 라운드 도중에 들어와서 다음 판을 기다림
     hitBy: null, hitAt: -99, place: 0, kos: 0, by: null,
@@ -92,7 +94,7 @@ function addCar(w, id, opt) {
 }
 function removeCar(w, id) { const i = w.cars.findIndex((c) => c.id === id); if (i >= 0) w.cars.splice(i, 1); }
 const getCar = (w, id) => w.cars.find((c) => c.id === id) || null;
-function resetCar(c) { c.vx = c.vz = c.vy = 0; c.y = 0; c.dashT = 0; c.cd = 0; c.stag = 0; c.alive = true; c.falling = false; c.fallT = 0; c.wait = false; c.hitBy = null; c.hitAt = -99; c.wantDash = false; c.by = null; }
+function resetCar(c) { c.vx = c.vz = c.vy = 0; c.y = 0; c.dashT = 0; c.cd = 0; c.stag = 0; c.alive = true; c.falling = false; c.fallT = 0; c.wait = false; c.hitBy = null; c.hitAt = -99; c.wantDash = false; c.brake = false; c.dashFrom = null; c.by = null; }
 function spawnLobby(w, c) {
   resetCar(c);
   for (let k = 0; k < 20; k++) { // 다른 차와 겹치지 않는 자리
@@ -190,9 +192,13 @@ function carStep(w, c, h, frozen) {
   }
   // 돌진 시작
   if (c.wantDash) {
-    c.wantDash = false;
+    const from = c.dashFrom; c.wantDash = false; c.dashFrom = null;
     if (!frozen && !stag && c.cd <= 0 && c.dashT <= 0) {
-      if (hasDir) { c.yaw = wrap(c.yaw + clamp(diff, -P.DASH_SNAP, P.DASH_SNAP)); diff = wrap(Math.atan2(sx, sz) - c.yaw); }
+      if (from) { // 폰이 누른 순간의 스틱 쪽으로. 늦게 왔으면 오는 동안 차 머리가 다른 데로 돌아간 만큼은 더 되돌려 줌
+        const snap = P.DASH_SNAP + P.TURN * from.late;
+        if (Math.hypot(from.x, from.z) > P.DEAD) c.yaw = wrap(c.yaw + clamp(wrap(Math.atan2(from.x, from.z) - c.yaw), -snap, snap));
+        if (hasDir) diff = wrap(Math.atan2(sx, sz) - c.yaw);
+      } else if (hasDir) { c.yaw = wrap(c.yaw + clamp(diff, -P.DASH_SNAP, P.DASH_SNAP)); diff = wrap(Math.atan2(sx, sz) - c.yaw); }
       c.dashT = P.DASH_T; c.cd = P.DASH_CD;
       w.ev.push({ k: 'dash', id: c.id });
     }
@@ -214,10 +220,11 @@ function carStep(w, c, h, frozen) {
     }
     let vf = c.vx * sy + c.vz * cy, vl = c.vx * cy - c.vz * sy;
     const target = hasDir ? P.VMAX * m * (P.TURN_SLOW + (1 - P.TURN_SLOW) * Math.max(0, Math.cos(diff))) : 0;
-    const rate = (vf < target ? P.ACC : hasDir ? P.BRAKE : P.COAST) * h;
+    const rate = (vf < target ? P.ACC : hasDir || (c.brake && !frozen) ? P.BRAKE : P.COAST) * h;
     vf += clamp(target - vf, -rate, rate);
     vl *= Math.exp(-P.GRIP * h);
     c.vx = vf * sy + vl * cy; c.vz = vf * cy - vl * sy;
+    if (c.brake && Math.hypot(c.vx, c.vz) < 0.1) c.brake = false; // 섰으면 풂 → 그 뒤로는 스틱을 놓은 차와 똑같이 밀림
   }
   c.x += c.vx * h; c.z += c.vz * h;
 }
