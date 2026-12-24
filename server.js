@@ -72,6 +72,7 @@ function fast(ws, text) { // 새것이 오면 옛것은 쓸모없는 소식 (밀
 }
 const IN_MS = Math.max(15, Math.min(60, Number(process.env.NET_MS) || 33)); // 폰이 스틱을 보내는 간격 (가만히 밀고 있으면 이 두 배)
 const SILENT_MS = 250;    // 몰던 폰이 이만큼 조용하면 브레이크 (가만히 밀고 있어도 0.066초마다 오므로, 이만큼 조용하면 끊긴 것)
+const SILENT_WS = 450;    // 빠른 길이 안 열린 폰은 이만큼 (웹소켓은 하나만 사라져도 다시 보내느라 0.2~0.3초쯤 멈춤: 그때마다 브레이크를 밟지 않게)
 const DASH_LATE_MS = 300; // 누른 지 이만큼 넘어서 온 돌진은 버림 (뒤늦게 튀어 나가 떨어지지 않게)
 const ECHO_MS = 200, ECHO = '{"t":"e"}'; // 스틱을 받고 있다는 답 (1초에 5번까지) → 폰이 '연결이 약해요'를 띄울지 정함
 const clock = () => performance.now();
@@ -187,7 +188,7 @@ function tick() {
   const t = clock();
   for (const p of players.values()) if (p.ws && p.ws.inAt) {
     if (gap > 50) p.ws.inAt += gap; // 이 컴퓨터가 잠깐 멈췄던 시간은 폰이 조용했던 것으로 안 침 (그동안 온 스틱은 이 다음에 읽음)
-    if (t - p.ws.inAt > SILENT_MS) letGo(S.getCar(world, p.id));
+    if (t - p.ws.inAt > (LINK && LINK.path(p.ws) === 'fast' ? SILENT_MS : SILENT_WS)) letGo(S.getCar(world, p.id));
   }
   while (acc >= S.P.H) { acc -= S.P.H; S.step(world); }
   if (world.ev.length) { events(world.ev); world.ev.length = 0; }
