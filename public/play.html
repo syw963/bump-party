@@ -127,7 +127,7 @@
   // 같은 폰에서 QR을 또 찍어 탭이 둘이면 서버가 앞의 것을 끊음(4001). 뒤에 숨은 탭까지 바로 다시 붙으면 둘이 1초마다 서로를 끊으니, 숨은 쪽은 다시 보일 때 이음
   function whenSeen(f) { document.addEventListener('visibilitychange', function on() { if (document.hidden) return; document.removeEventListener('visibilitychange', on); f(); }); }
   function connect() {
-    var url = 'ws://' + location.host + '/ws'; echo = false; askAt = 0;
+    var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; echo = false; askAt = 0;
     try { ws = window.PartyLink ? window.PartyLink.open(url) : new WebSocket(url); } catch (e) { return; }
     ws.onopen = function () { retry = 0; $('net').classList.remove('on'); if (HUB && HUB.token) send({ t: 'auth', hub: HUB.token }); send({ t: 'hello', key: key }); };
     ws.onmessage = function (ev) { askAt = 0; var m; try { m = JSON.parse(ev.data); } catch (e) { return; } onMsg(m); };
