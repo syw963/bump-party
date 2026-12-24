@@ -182,10 +182,13 @@ function dropPlayer(p) {
 // ---------- 진행 ----------
 let lastReal = Date.now(), acc = 0;
 function tick() {
-  const now = Date.now();
-  acc += Math.min(0.1, (now - lastReal) / 1000) * (now < slowUntil ? SLOW_K : 1); lastReal = now;
+  const now = Date.now(), gap = now - lastReal;
+  acc += Math.min(0.1, gap / 1000) * (now < slowUntil ? SLOW_K : 1); lastReal = now;
   const t = clock();
-  for (const p of players.values()) if (p.ws && p.ws.inAt && t - p.ws.inAt > SILENT_MS) letGo(S.getCar(world, p.id));
+  for (const p of players.values()) if (p.ws && p.ws.inAt) {
+    if (gap > 50) p.ws.inAt += gap; // 이 컴퓨터가 잠깐 멈췄던 시간은 폰이 조용했던 것으로 안 침 (그동안 온 스틱은 이 다음에 읽음)
+    if (t - p.ws.inAt > SILENT_MS) letGo(S.getCar(world, p.id));
+  }
   while (acc >= S.P.H) { acc -= S.P.H; S.step(world); }
   if (world.ev.length) { events(world.ev); world.ev.length = 0; }
   if (match && world.mode === 'over' && now >= match.until) { // 승자 표시 → 점수판 → 다음 라운드 … → 최종 결과 → 대기실
@@ -403,7 +406,7 @@ function onPhone(ws, m) {
   if (m.t === 'leave') { console.log(`  - ${p.name}`); dropPlayer(p); }
 }
 function attach(ws, p) {
-  if (p.ws && p.ws !== ws) { if (!ws.inAt) ws.inAt = p.ws.inAt; p.ws.player = null; try { p.ws.close(); } catch { /* 무시 */ } } // (조용했던 시간은 이어서 셈)
+  if (p.ws && p.ws !== ws) { if (!ws.inAt) ws.inAt = p.ws.inAt; p.ws.player = null; try { p.ws.close(4001); } catch { /* 무시 */ } } // (조용했던 시간은 이어서 셈. 4001: 같은 폰의 다른 화면이 이어받음)
   p.ws = ws; p.up = true; p.lastSent = ''; ws.player = p;
   if (ws.acct) p.acct = ws.acct;
   send(ws, { t: 'you', id: p.id, name: p.name, color: colorOf(p), cd: S.P.DASH_CD, net: IN_MS });
@@ -461,8 +464,7 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(String(raw)); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'host') { if (!ws.local) return send(ws, { t: 'error', code: 'host_local_only' }); ws.role = 'host'; hosts.add(ws); send(ws, hostState()); return; }
-    if (ws.role === 'host') return onHost(ws, m);
-    onPhone(ws, m);
+    try { if (ws.role === 'host') onHost(ws, m); else onPhone(ws, m); } catch (e) { console.error('메시지 처리 오류:', e && e.message); } // 메시지 하나가 잘못돼도 서버는 계속
   });
   ws.on('close', () => {
     hosts.delete(ws);
